@@ -201,11 +201,16 @@ const initMap = () => {
     zoomControl: true
   });
 
-  // Sử dụng OpenStreetMap Tile chuẩn (miễn phí 100%, không cần API key)
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    maxZoom: 19
+  // Sử dụng CartoDB Voyager (nền dữ liệu OpenStreetMap trên CDN Cloudflare/Fastly siêu nhanh, không bị nhà mạng VN chặn DNS)
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    subdomains: 'abcd',
+    maxZoom: 20
   }).addTo(map);
+
+  setTimeout(() => {
+    if (map) map.invalidateSize();
+  }, 300);
 };
 
 const getUserLocation = () => {
