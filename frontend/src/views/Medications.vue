@@ -1,8 +1,8 @@
 <template>
   <div class="container-fluid py-2 animate-fade-in medications-page">
-    <!-- Toolbar đồng bộ 100% với Appointments, Vaccinations, Insurance, BodyMetrics -->
+    <!-- Toolbar đồng bộ với Appointments, Vaccinations, Insurance, BodyMetrics -->
     <div class="d-flex justify-content-between align-items-center mb-4 page-toolbar">
-      <h3 class="fw-bold text-theme-main">
+      <h3 class="fw-bold mb-0 text-theme-main">
         <i class="bi bi-capsule-pill text-primary me-2"></i>Lịch uống thuốc
       </h3>
 
@@ -30,343 +30,272 @@
       </div>
     </div>
 
-    <!-- Bố cục 2 cột đồng bộ với Appointments.vue và BodyMetrics.vue -->
-    <div class="row g-4">
-      <!-- Cột chính bên trái: Danh sách cữ thuốc & Liệu trình -->
-      <div class="col-lg-8">
-        <div class="bg-theme-card p-4 rounded-4 shadow-sm border border-theme">
-          <!-- Thanh chuyển Tab dạng pill bên trong card -->
-          <ul class="nav nav-pills mb-4 bg-theme-light p-1 rounded-pill d-inline-flex border border-theme" role="tablist">
-            <li class="nav-item" role="presentation">
-              <button 
-                class="nav-link rounded-pill px-4 fw-bold" 
-                :class="{ active: activeTab === 'reminders' }" 
-                @click="activeTab = 'reminders'" 
-                type="button"
-              >
-                Hôm nay ({{ todayReminders.length }})
-              </button>
-            </li>
-            <li class="nav-item" role="presentation">
-              <button 
-                class="nav-link rounded-pill px-4 fw-bold" 
-                :class="{ active: activeTab === 'courses' }" 
-                @click="activeTab = 'courses'" 
-                type="button"
-              >
-                Liệu trình ({{ courses.length }})
-              </button>
-            </li>
-          </ul>
-
-          <div class="tab-content">
-            <!-- ===================== TAB 1: CỮ UỐNG HÔM NAY ===================== -->
-            <div v-if="activeTab === 'reminders'">
-              <div v-if="remindersLoading" class="text-center py-5">
-                <div class="spinner-border text-primary" role="status"></div>
-                <p class="text-theme-muted mt-2 small">Đang tải lịch nhắc hôm nay...</p>
-              </div>
-
-              <!-- Trạng thái trống đồng bộ với Appointments.vue -->
-              <div v-else-if="todayReminders.length === 0" class="text-center py-5 text-theme-muted bg-theme-light rounded-4 border border-dashed border-theme">
-                <i class="bi bi-calendar2-check display-4 opacity-25 text-theme-muted"></i>
-                <p class="mt-2 mb-0 text-theme-muted">Hôm nay không có cữ thuốc nào cần uống.</p>
-                <button v-if="canEdit" class="btn btn-outline-primary rounded-pill px-3 py-1.5 btn-sm fw-bold mt-3" @click="openCreateModal">
-                  <i class="bi bi-plus-circle me-1"></i> Thêm liệu trình mới
-                </button>
-              </div>
-
-              <!-- Danh sách cữ thuốc hôm nay đồng bộ với Appointments.vue -->
-              <div v-else class="d-flex flex-column gap-2">
-                <div 
-                  v-for="rem in todayReminders" 
-                  :key="rem.id" 
-                  class="p-3 border-start border-4 rounded-3 mb-2 shadow-sm hover-lift border border-theme bg-theme-light"
-                  :class="rem.status === 'TAKEN' ? 'border-success' : (rem.status === 'SKIPPED' ? 'border-secondary opacity-75' : 'border-primary')"
-                >
-                  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <!-- Giờ uống & Thông tin thuốc -->
-                    <div class="d-flex align-items-center gap-3 min-width-0">
-                      <div 
-                        class="badge px-3 py-2 rounded-3 fs-6 fw-bold shadow-sm flex-shrink-0"
-                        :class="rem.status === 'TAKEN' ? 'bg-success text-white' : (rem.status === 'SKIPPED' ? 'bg-secondary text-white' : 'bg-primary text-white')"
-                      >
-                        <i class="bi bi-clock me-1"></i>{{ rem.time }}
-                      </div>
-
-                      <div class="min-width-0">
-                        <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-                          <h6 class="fw-bold mb-0 text-theme-main text-truncate" :title="rem.medicineName">
-                            {{ rem.medicineName }}
-                          </h6>
-                          <span v-if="rem.status === 'TAKEN'" class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill extra-small">
-                            <i class="bi bi-check-circle-fill me-1"></i>Đã uống
-                          </span>
-                          <span v-else-if="rem.status === 'SKIPPED'" class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 rounded-pill extra-small">
-                            Đã bỏ qua
-                          </span>
-                          <span v-else class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 rounded-pill extra-small">
-                            Chờ uống
-                          </span>
-                        </div>
-
-                        <div class="small text-theme-muted">
-                          <span>Liều: <strong class="text-theme-main">{{ rem.dosage }}</strong></span>
-                          <span class="mx-2">•</span>
-                          <span>Thời điểm: <strong class="text-theme-main">{{ rem.timing }}</strong></span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Nút thao tác -->
-                    <div class="d-flex align-items-center gap-2 flex-shrink-0">
-                      <template v-if="rem.status === 'PENDING'">
-                        <button 
-                          class="btn btn-sm btn-success rounded-pill px-3 fw-bold shadow-sm d-flex align-items-center gap-1"
-                          @click="updateStatus(rem.id, 'TAKEN')"
-                        >
-                          <i class="bi bi-check-lg"></i>
-                          <span>Đã uống</span>
-                        </button>
-                        <button 
-                          class="btn btn-sm btn-outline-secondary rounded-pill px-2.5"
-                          @click="updateStatus(rem.id, 'SKIPPED')"
-                        >
-                          Bỏ qua
-                        </button>
-                      </template>
-
-                      <template v-else>
-                        <button 
-                          class="btn btn-sm btn-outline-secondary rounded-pill px-2.5 py-1 extra-small text-theme-muted d-flex align-items-center gap-1"
-                          @click="updateStatus(rem.id, 'PENDING')"
-                          title="Hoàn tác"
-                        >
-                          <i class="bi bi-arrow-counterclockwise"></i>
-                          <span>Đặt lại</span>
-                        </button>
-                      </template>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- ===================== TAB 2: DANH SÁCH LIỆU TRÌNH ===================== -->
-            <div v-if="activeTab === 'courses'">
-              <div v-if="loading" class="text-center py-5">
-                <div class="spinner-border text-primary" role="status"></div>
-                <p class="text-theme-muted mt-2 small">Đang tải danh sách liệu trình...</p>
-              </div>
-
-              <!-- Trạng thái trống -->
-              <div v-else-if="courses.length === 0" class="text-center py-5 text-theme-muted bg-theme-light rounded-4 border border-dashed border-theme">
-                <i class="bi bi-clipboard-plus display-4 opacity-25 text-theme-muted"></i>
-                <p class="mt-2 mb-0 text-theme-muted">Chưa có liệu trình thuốc nào cho hồ sơ này.</p>
-                <button v-if="canEdit" class="btn btn-primary rounded-pill px-4 py-1.5 btn-sm fw-bold mt-3 shadow-sm" @click="openCreateModal">
-                  <i class="bi bi-plus-circle me-1"></i> Thêm liệu trình đầu tiên
-                </button>
-              </div>
-
-              <!-- Lưới thẻ liệu trình vừa vặn bên trong cột 8 -->
-              <div v-else class="row g-3 row-cols-1 row-cols-md-2">
-                <div class="col" v-for="course in courses" :key="course.id">
-                  <div class="card bg-theme-light h-100 shadow-sm border border-theme rounded-4 overflow-hidden hover-lift">
-                    <div class="card-body p-3.5 d-flex flex-column justify-content-between">
-                      <div>
-                        <!-- Header thẻ: Icon thuốc + Menu thao tác -->
-                        <div class="d-flex justify-content-between align-items-start mb-2">
-                          <div class="bg-primary bg-opacity-10 p-2.5 rounded-3 text-primary">
-                            <i class="bi bi-capsule fs-5"></i>
-                          </div>
-                          <div v-if="canEdit" class="dropdown">
-                            <button class="btn btn-light bg-theme-card text-theme-main btn-sm rounded-circle border border-theme" data-bs-toggle="dropdown">
-                              <i class="bi bi-three-dots-vertical"></i>
-                            </button>
-                            <ul class="dropdown-menu dropdown-menu-end shadow-lg border border-theme p-2 bg-theme-card">
-                              <li>
-                                <button class="dropdown-item rounded-2 text-theme-main small py-1.5" @click="editCourse(course)">
-                                  <i class="bi bi-pencil me-2 text-primary"></i>Chỉnh sửa
-                                </button>
-                              </li>
-                              <li><hr class="dropdown-divider border-theme my-1"></li>
-                              <li>
-                                <button class="dropdown-item text-danger rounded-2 small py-1.5" @click="deleteCourse(course.id)">
-                                  <i class="bi bi-trash me-2"></i>Xóa liệu trình
-                                </button>
-                              </li>
-                            </ul>
-                          </div>
-                        </div>
-
-                        <!-- Tên thuốc & Trạng thái -->
-                        <h6 class="fw-bold text-theme-main mb-1 text-truncate" :title="course.medicineName">
-                          {{ course.medicineName }}
-                        </h6>
-                        <span class="badge rounded-pill px-2.5 py-1 mb-2.5 border border-opacity-25 extra-small" :class="getAutoStatusClass(course)">
-                          {{ formatAutoStatus(course) }}
-                        </span>
-
-                        <!-- Chi tiết liều lượng & thời gian -->
-                        <div class="info-item d-flex align-items-center gap-2 mb-1.5 text-theme-muted extra-small">
-                          <i class="bi bi-droplet flex-shrink-0 text-primary"></i>
-                          <span>Liều: <strong class="text-theme-main">{{ course.dosage }} ({{ course.unit }})</strong></span>
-                        </div>
-                        <div class="info-item d-flex align-items-center gap-2 mb-1.5 text-theme-muted extra-small">
-                          <i class="bi bi-repeat flex-shrink-0 text-primary"></i>
-                          <span>{{ course.frequency }} • {{ course.timing }}</span>
-                        </div>
-                        <div class="info-item d-flex align-items-center gap-2 mb-2 text-theme-muted extra-small">
-                          <i class="bi bi-calendar3 flex-shrink-0 text-primary"></i>
-                          <span>{{ formatDate(course.startDate) }} - {{ formatDate(course.endDate) }}</span>
-                        </div>
-
-                        <!-- Ghi chú nếu có -->
-                        <div v-if="course.notes" class="mt-2 p-2 rounded-2 bg-theme-card border border-theme extra-small text-theme-muted">
-                          <i class="bi bi-info-circle me-1 text-primary"></i>{{ course.notes }}
-                        </div>
-                      </div>
-
-                      <!-- Thanh tiến độ ở đáy -->
-                      <div class="mt-3 pt-2.5 border-top border-theme">
-                        <div class="d-flex justify-content-between align-items-center text-theme-muted extra-small mb-1">
-                          <span>Tiến độ</span>
-                          <span class="fw-bold text-primary">{{ getCourseProgress(course) }}%</span>
-                        </div>
-                        <div class="progress bg-theme-card border border-theme" style="height: 5px;">
-                          <div 
-                            class="progress-bar rounded-pill" 
-                            :class="getCourseProgress(course) === 100 ? 'bg-success' : 'bg-primary'"
-                            :style="{ width: getCourseProgress(course) + '%' }"
-                          ></div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+    <!-- Thanh trạng thái Telegram tinh gọn, rõ ràng, không chiếm chỗ -->
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 p-3 rounded-4 bg-theme-card border border-theme shadow-sm mb-4">
+      <div class="d-flex align-items-center gap-3">
+        <div 
+          class="p-2.5 rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
+          :class="telegramStatus.connected ? 'bg-success bg-opacity-10 text-success' : 'bg-primary bg-opacity-10 text-primary'"
+          style="width: 42px; height: 42px;"
+        >
+          <i class="bi bi-telegram fs-4"></i>
+        </div>
+        <div>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="fw-bold text-theme-main small">
+              {{ telegramStatus.connected ? 'Nhắc nhở qua Telegram đang hoạt động' : 'Nhận thông báo uống thuốc qua Telegram' }}
+            </span>
+            <span v-if="telegramStatus.connected" class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill extra-small">
+              #{{ telegramStatus.chatId }}
+            </span>
+          </div>
+          <div class="extra-small text-theme-muted mt-0.5">
+            {{ telegramStatus.connected 
+               ? 'Hệ thống tự động gửi tin nhắn đến điện thoại trước mỗi cữ uống.' 
+               : 'Liên kết bot Telegram để tự động nhận tin nhắn nhắc nhở trực tiếp trên điện thoại trước giờ uống.' }}
           </div>
         </div>
       </div>
 
-      <!-- Cột phụ bên phải: Đồng bộ cấu trúc thẻ Notes của Appointments.vue -->
-      <div class="col-lg-4">
-        <!-- Card 1: Trạng thái & Kết nối Telegram -->
-        <div class="bg-theme-card p-4 rounded-4 shadow-sm border border-theme mb-4">
-          <div class="d-flex align-items-center justify-content-between mb-3">
-            <div class="d-flex align-items-center gap-2">
-              <div class="bg-primary bg-opacity-10 text-primary p-2 rounded-circle d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
-                <i class="bi bi-telegram fs-5"></i>
-              </div>
-              <h6 class="fw-bold text-theme-main mb-0">Nhắc nhở Telegram</h6>
-            </div>
-            <span v-if="telegramStatus.connected" class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill extra-small">
-              <i class="bi bi-check-circle-fill me-1"></i>Đang bật
-            </span>
-            <span v-else class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 rounded-pill extra-small">
-              Chưa bật
-            </span>
-          </div>
+      <div class="d-flex align-items-center gap-2 flex-shrink-0">
+        <template v-if="telegramStatus.connected">
+          <button class="btn btn-sm btn-outline-success rounded-pill px-3 py-1 extra-small fw-bold" @click="sendTelegramTest" :disabled="testingTelegram">
+            <span v-if="testingTelegram" class="spinner-border spinner-border-sm me-1"></span>
+            <i v-else class="bi bi-send me-1"></i> Gửi thử
+          </button>
+          <button class="btn btn-sm btn-link text-danger text-decoration-none extra-small py-1 px-2" @click="disconnectTelegram">
+            Hủy liên kết
+          </button>
+        </template>
+        <template v-else>
+          <button class="btn btn-sm btn-primary rounded-pill px-3 py-1.5 extra-small fw-bold shadow-sm" @click="openTelegramModal">
+            <i class="bi bi-link-45deg me-1"></i> Kết nối Telegram
+          </button>
+        </template>
+      </div>
+    </div>
 
-          <div v-if="telegramStatus.connected">
-            <p class="small text-theme-muted mb-3">
-              Tin nhắn tự động sẽ gửi trực tiếp đến Telegram <strong>(#{{ telegramStatus.chatId }})</strong> trước <strong>30 phút</strong> mỗi cữ uống.
-            </p>
-            <div class="d-flex flex-column gap-2">
-              <button 
-                class="btn btn-sm btn-outline-success rounded-pill py-1.5 fw-bold w-100 d-flex align-items-center justify-content-center gap-1.5" 
-                @click="sendTelegramTest" 
-                :disabled="testingTelegram"
-              >
-                <span v-if="testingTelegram" class="spinner-border spinner-border-sm"></span>
-                <i v-else class="bi bi-send-check"></i>
-                <span>Gửi thử tin nhắn</span>
-              </button>
-              <button 
-                class="btn btn-sm btn-link text-danger text-decoration-none extra-small text-center py-1" 
-                @click="disconnectTelegram"
-              >
-                <i class="bi bi-link-45deg me-1"></i>Hủy liên kết Telegram
-              </button>
-            </div>
-          </div>
+    <!-- Thanh chuyển Tab tiêu chuẩn -->
+    <ul class="nav nav-pills mb-4 bg-theme-light p-1.5 rounded-pill border border-theme d-inline-flex" role="tablist">
+      <li class="nav-item">
+        <button 
+          class="nav-link rounded-pill px-4 py-2 fw-semibold text-theme-main d-flex align-items-center gap-2" 
+          :class="{ 'active bg-primary text-white': activeTab === 'reminders' }" 
+          @click="activeTab = 'reminders'"
+        >
+          <i class="bi bi-clock-history"></i>
+          <span>Lịch uống hôm nay</span>
+          <span 
+            class="badge rounded-pill ms-1 extra-small"
+            :class="activeTab === 'reminders' ? 'bg-white text-primary' : 'bg-secondary bg-opacity-25 text-theme-main'"
+          >
+            {{ todayReminders.length }}
+          </span>
+        </button>
+      </li>
+      <li class="nav-item">
+        <button 
+          class="nav-link rounded-pill px-4 py-2 fw-semibold text-theme-main d-flex align-items-center gap-2" 
+          :class="{ 'active bg-primary text-white': activeTab === 'courses' }" 
+          @click="activeTab = 'courses'"
+        >
+          <i class="bi bi-list-check"></i>
+          <span>Danh sách liệu trình</span>
+          <span 
+            class="badge rounded-pill ms-1 extra-small"
+            :class="activeTab === 'courses' ? 'bg-white text-primary' : 'bg-secondary bg-opacity-25 text-theme-main'"
+          >
+            {{ courses.length }}
+          </span>
+        </button>
+      </li>
+    </ul>
 
-          <div v-else>
-            <p class="small text-theme-muted mb-3">
-              Tự động nhận tin nhắn nhắc nhở trực tiếp trên điện thoại trước giờ uống thuốc, không lo quên cữ.
-            </p>
-            <button 
-              class="btn btn-sm btn-primary rounded-pill py-2 fw-bold w-100 shadow-sm d-flex align-items-center justify-content-center gap-1.5" 
-              @click="openTelegramModal"
-            >
-              <i class="bi bi-telegram"></i>
-              <span>Kết nối Telegram ngay</span>
-            </button>
-          </div>
-        </div>
+    <!-- ===================== TAB 1: LỊCH UỐNG HÔM NAY ===================== -->
+    <div v-if="activeTab === 'reminders'">
+      <div v-if="remindersLoading" class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="text-theme-muted mt-2 small">Đang tải lịch nhắc hôm nay...</p>
+      </div>
 
-        <!-- Card 2: Thống kê nhanh cữ thuốc hôm nay -->
-        <div class="bg-theme-card p-4 rounded-4 shadow-sm border border-theme mb-4" v-if="todayReminders.length > 0">
-          <h6 class="fw-bold text-theme-main mb-3 d-flex align-items-center gap-2">
-            <i class="bi bi-pie-chart text-primary"></i> Tiến độ hôm nay
-          </h6>
-          <div class="d-flex justify-content-between align-items-center mb-1.5">
-            <span class="small text-theme-muted">Đã uống</span>
-            <span class="fw-bold text-primary">{{ takenCount }} / {{ todayReminders.length }} cữ</span>
-          </div>
-          <div class="progress bg-theme-light border border-theme mb-3" style="height: 7px;">
+      <!-- Trạng thái trống -->
+      <div v-else-if="todayReminders.length === 0" class="text-center py-5 bg-theme-card rounded-4 shadow-sm border border-dashed border-theme">
+        <i class="bi bi-calendar2-check display-4 opacity-25 text-theme-muted"></i>
+        <h5 class="fw-bold mt-3 text-theme-main">Không có cữ thuốc nào cho hôm nay</h5>
+        <p class="text-theme-muted small mb-3">Tất cả cữ thuốc đã hoàn thành hoặc hồ sơ này chưa có liệu trình đang chạy.</p>
+        <button v-if="canEdit" class="btn btn-outline-primary rounded-pill px-4 btn-sm fw-bold" @click="openCreateModal">
+          <i class="bi bi-plus-lg me-1"></i> Thêm liệu trình mới
+        </button>
+      </div>
+
+      <!-- Danh sách cữ thuốc hôm nay: Rộng rãi, cố định cột, KHÔNG BAO GIỜ bị rớt nút -->
+      <div v-else class="d-flex flex-column gap-2.5">
+        <div 
+          v-for="rem in todayReminders" 
+          :key="rem.id" 
+          class="reminder-item-row p-3 rounded-4 bg-theme-card border border-theme shadow-sm d-flex align-items-center justify-content-between transition-all"
+          :class="{ 'border-success border-opacity-40': rem.status === 'TAKEN', 'opacity-75': rem.status === 'SKIPPED' }"
+        >
+          <!-- Cột bên trái: Giờ uống + Chi tiết tên thuốc & liều lượng -->
+          <div class="d-flex align-items-center gap-3 min-w-0 flex-grow-1 me-3">
+            <!-- Badge giờ: Cố định kích thước, thẳng hàng 100% -->
             <div 
-              class="progress-bar rounded-pill" 
-              :class="todayProgress === 100 ? 'bg-success' : 'bg-primary'"
-              :style="{ width: todayProgress + '%' }"
-            ></div>
+              class="time-badge-box text-center flex-shrink-0 px-3 py-2 rounded-3 fw-bold"
+              :class="rem.status === 'TAKEN' ? 'bg-success text-white' : (rem.status === 'SKIPPED' ? 'bg-secondary text-white' : 'bg-primary text-white')"
+            >
+              <div class="extra-small opacity-75 lh-1">Cữ</div>
+              <div class="fs-5 fw-bold lh-sm mt-0.5">{{ rem.time }}</div>
+            </div>
+
+            <!-- Tên thuốc & Liều lượng: Rộng rãi, không chèn ép -->
+            <div class="min-w-0 flex-grow-1">
+              <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                <h6 class="fw-bold mb-0 text-theme-main text-truncate" :title="rem.medicineName">
+                  {{ rem.medicineName }}
+                </h6>
+                <span v-if="rem.status === 'TAKEN'" class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill extra-small">
+                  <i class="bi bi-check-circle-fill me-1"></i>Đã uống
+                </span>
+                <span v-else-if="rem.status === 'SKIPPED'" class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 rounded-pill extra-small">
+                  Đã bỏ qua
+                </span>
+                <span v-else class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 rounded-pill extra-small">
+                  Chờ uống
+                </span>
+              </div>
+
+              <div class="small text-theme-muted text-truncate" :title="`Liều: ${rem.dosage} • Thời điểm: ${rem.timing}`">
+                <span>Liều: <strong class="text-theme-main">{{ rem.dosage }}</strong></span>
+                <span class="mx-2">•</span>
+                <span>Thời điểm: <strong class="text-theme-main">{{ rem.timing }}</strong></span>
+              </div>
+            </div>
           </div>
-          <div class="row g-2 text-center">
-            <div class="col-4">
-              <div class="p-2 rounded-3 bg-theme-light border border-theme">
-                <div class="extra-small text-theme-muted">Tổng cữ</div>
-                <div class="fw-bold text-theme-main fs-6">{{ todayReminders.length }}</div>
-              </div>
-            </div>
-            <div class="col-4">
-              <div class="p-2 rounded-3 bg-theme-light border border-theme">
-                <div class="extra-small text-success">Đã uống</div>
-                <div class="fw-bold text-success fs-6">{{ takenCount }}</div>
-              </div>
-            </div>
-            <div class="col-4">
-              <div class="p-2 rounded-3 bg-theme-light border border-theme">
-                <div class="extra-small text-warning">Chờ uống</div>
-                <div class="fw-bold text-warning fs-6">{{ pendingCount }}</div>
-              </div>
-            </div>
+
+          <!-- Cột bên phải: Nút bấm CỐ ĐỊNH vị trí, KHÔNG BAO GIỜ rớt dòng -->
+          <div class="d-flex align-items-center gap-2 flex-shrink-0">
+            <template v-if="rem.status === 'PENDING'">
+              <button 
+                class="btn btn-sm btn-success rounded-pill px-3.5 py-1.5 fw-bold shadow-sm d-flex align-items-center gap-1.5 text-nowrap"
+                @click="updateStatus(rem.id, 'TAKEN')"
+              >
+                <i class="bi bi-check-lg"></i>
+                <span>Đã uống</span>
+              </button>
+              <button 
+                class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1.5 text-nowrap"
+                @click="updateStatus(rem.id, 'SKIPPED')"
+              >
+                Bỏ qua
+              </button>
+            </template>
+
+            <template v-else>
+              <button 
+                class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 text-theme-muted d-flex align-items-center gap-1.5 text-nowrap extra-small"
+                @click="updateStatus(rem.id, 'PENDING')"
+                title="Hoàn tác trạng thái cữ này"
+              >
+                <i class="bi bi-arrow-counterclockwise"></i>
+                <span>Đặt lại</span>
+              </button>
+            </template>
           </div>
         </div>
+      </div>
+    </div>
 
-        <!-- Card 3: Nguyên tắc dùng thuốc an toàn (Chuẩn phong cách Ghi chú của Appointments.vue) -->
-        <div class="bg-theme-card p-4 rounded-4 shadow-sm text-center border border-theme position-sticky notes-card">
-          <div class="bg-primary bg-opacity-10 p-4 rounded-circle d-inline-block mb-3">
-            <i class="bi bi-capsule text-primary display-5"></i>
+    <!-- ===================== TAB 2: DANH SÁCH LIỆU TRÌNH ===================== -->
+    <div v-if="activeTab === 'courses'">
+      <div v-if="loading" class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="text-theme-muted mt-2 small">Đang tải danh sách liệu trình...</p>
+      </div>
+
+      <!-- Trạng thái trống -->
+      <div v-else-if="courses.length === 0" class="text-center py-5 bg-theme-card rounded-4 shadow-sm border border-dashed border-theme">
+        <i class="bi bi-clipboard-plus display-4 opacity-25 text-theme-muted"></i>
+        <p class="mt-3 text-theme-muted">Chưa có liệu trình nào cho hồ sơ này.</p>
+        <button v-if="canEdit" class="btn btn-primary rounded-pill px-4 btn-sm fw-bold" @click="openCreateModal">
+          <i class="bi bi-plus-lg me-1"></i> Thêm liệu trình đầu tiên
+        </button>
+      </div>
+
+      <!-- Lưới thẻ 3 cột chuẩn 100% đồng bộ với Vaccinations.vue & Insurance.vue -->
+      <div v-else class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+        <div class="col" v-for="course in courses" :key="course.id">
+          <div class="card bg-theme-card h-100 shadow-sm border border-theme rounded-4 overflow-hidden hover-lift">
+            <div class="card-body p-4 d-flex flex-column justify-content-between">
+              <div>
+                <!-- Header thẻ: Icon + Menu 3 chấm -->
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                  <div class="bg-primary bg-opacity-10 p-3 rounded-3 text-primary">
+                    <i class="bi bi-capsule fs-4"></i>
+                  </div>
+                  <div v-if="canEdit" class="dropdown">
+                    <button class="btn btn-light bg-theme-light text-theme-main btn-sm rounded-circle border border-theme shadow-sm" data-bs-toggle="dropdown">
+                      <i class="bi bi-three-dots-vertical"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-lg border border-theme p-2 bg-theme-card">
+                      <li>
+                        <button class="dropdown-item rounded-2 text-theme-main small py-1.5" @click="editCourse(course)">
+                          <i class="bi bi-pencil me-2 text-primary"></i>Chỉnh sửa
+                        </button>
+                      </li>
+                      <li><hr class="dropdown-divider border-theme my-1"></li>
+                      <li>
+                        <button class="dropdown-item text-danger rounded-2 small py-1.5" @click="deleteCourse(course.id)">
+                          <i class="bi bi-trash me-2"></i>Xóa liệu trình
+                        </button>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+
+                <!-- Tên thuốc & Trạng thái -->
+                <h5 class="fw-bold text-theme-main mb-1 text-truncate" :title="course.medicineName">
+                  {{ course.medicineName }}
+                </h5>
+                <p class="badge rounded-pill px-3 mb-3 border border-opacity-25" :class="getAutoStatusClass(course)">
+                  {{ formatAutoStatus(course) }}
+                </p>
+
+                <!-- Thông tin chi tiết -->
+                <div class="info-item d-flex align-items-center gap-2 mb-2 text-theme-muted small">
+                  <i class="bi bi-droplet flex-shrink-0 text-primary"></i>
+                  <span>Liều dùng: <strong class="text-theme-main">{{ course.dosage }} ({{ course.unit }})</strong></span>
+                </div>
+                <div class="info-item d-flex align-items-center gap-2 mb-2 text-theme-muted small">
+                  <i class="bi bi-repeat flex-shrink-0 text-primary"></i>
+                  <span>Tần suất: <strong class="text-theme-main">{{ course.frequency }}</strong> ({{ course.timing }})</span>
+                </div>
+                <div class="info-item d-flex align-items-center gap-2 mb-2 text-theme-muted small">
+                  <i class="bi bi-calendar3 flex-shrink-0 text-primary"></i>
+                  <span>{{ formatDate(course.startDate) }} - {{ formatDate(course.endDate) }} ({{ course.duration }} ngày)</span>
+                </div>
+
+                <!-- Ghi chú nếu có -->
+                <div v-if="course.notes" class="mt-2 p-2 rounded-2 bg-theme-light border border-theme small text-theme-muted">
+                  <i class="bi bi-info-circle me-1 text-primary"></i>{{ course.notes }}
+                </div>
+              </div>
+
+              <!-- Thanh tiến độ ở đáy thẻ -->
+              <div class="mt-3 pt-3 border-top border-theme">
+                <div class="d-flex justify-content-between align-items-center text-theme-muted extra-small mb-1.5">
+                  <span>Tiến độ liệu trình</span>
+                  <span class="fw-bold text-primary">{{ getCourseProgress(course) }}%</span>
+                </div>
+                <div class="progress bg-theme-light border border-theme" style="height: 6px;">
+                  <div 
+                    class="progress-bar rounded-pill" 
+                    :class="getCourseProgress(course) === 100 ? 'bg-success' : 'bg-primary'"
+                    :style="{ width: getCourseProgress(course) + '%' }"
+                  ></div>
+                </div>
+              </div>
+            </div>
           </div>
-          <h6 class="fw-bold text-theme-main">Nguyên tắc dùng thuốc</h6>
-          <p class="small text-theme-muted mb-4">
-            Tuân thủ đúng phác đồ điều trị của bác sĩ để đạt hiệu quả cao nhất và tránh tình trạng kháng thuốc.
-          </p>
-          <ul class="list-unstyled text-start small text-theme-muted mb-0">
-            <li class="mb-3 d-flex gap-2">
-              <i class="bi bi-check-circle-fill text-success flex-shrink-0"></i> 
-              <span class="text-theme-muted"><strong>Đúng liều lượng:</strong> Không tự ý tăng hoặc giảm liều khi chưa có chỉ định.</span>
-            </li>
-            <li class="mb-3 d-flex gap-2">
-              <i class="bi bi-check-circle-fill text-success flex-shrink-0"></i> 
-              <span class="text-theme-muted"><strong>Đúng thời điểm:</strong> Uống đúng cữ trước hoặc sau ăn cùng một cốc nước ấm.</span>
-            </li>
-            <li class="d-flex gap-2">
-              <i class="bi bi-check-circle-fill text-success flex-shrink-0"></i> 
-              <span class="text-theme-muted"><strong>Đủ liệu trình:</strong> Uống đủ số ngày quy định, không ngưng thuốc giữa chừng.</span>
-            </li>
-          </ul>
         </div>
       </div>
     </div>
@@ -612,14 +541,6 @@ const requesting = ref(false);
 const editingId = ref(null);
 
 const isDarkMode = computed(() => document.documentElement.getAttribute('data-bs-theme') === 'dark');
-
-// Thống kê nhanh cữ thuốc hôm nay
-const takenCount = computed(() => todayReminders.value.filter(r => r.status === 'TAKEN').length);
-const pendingCount = computed(() => todayReminders.value.filter(r => r.status === 'PENDING').length);
-const todayProgress = computed(() => {
-  if (todayReminders.value.length === 0) return 0;
-  return Math.round((takenCount.value / todayReminders.value.length) * 100);
-});
 
 // Telegram State
 const telegramStatus = ref({
@@ -951,8 +872,15 @@ onMounted(() => {
   box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.08) !important;
 }
 
-.notes-card {
-  top: 20px;
+.time-badge-box {
+  min-width: 76px;
+}
+
+.reminder-item-row {
+  transition: all 0.2s ease;
+}
+.reminder-item-row:hover {
+  border-color: var(--bs-primary) !important;
 }
 
 .modal-overlay {
