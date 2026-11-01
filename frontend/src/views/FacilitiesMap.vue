@@ -215,7 +215,7 @@ const initMap = () => {
 
 const getUserLocation = () => {
   if (!navigator.geolocation) {
-    fetchFacilities(userLocation.value.lat, userLocation.value.lng, activeCategory.value);
+    fetchFacilities(userLocation.value.lat, userLocation.value.lng, searchQuery.value.trim(), activeCategory.value);
     return;
   }
 
@@ -226,12 +226,12 @@ const getUserLocation = () => {
       const lng = pos.coords.longitude;
       userLocation.value = { lat, lng };
       updateUserMarker(lat, lng);
-      fetchFacilities(lat, lng, activeCategory.value);
+      fetchFacilities(lat, lng, searchQuery.value.trim(), activeCategory.value);
     },
     () => {
       statusText.value = 'Chưa bật GPS (mặc định Cần Thơ)';
       updateUserMarker(DEFAULT_LAT, DEFAULT_LNG);
-      fetchFacilities(DEFAULT_LAT, DEFAULT_LNG, activeCategory.value);
+      fetchFacilities(DEFAULT_LAT, DEFAULT_LNG, searchQuery.value.trim(), activeCategory.value);
     },
     { timeout: 7000 }
   );
@@ -254,50 +254,87 @@ const updateUserMarker = (lat, lng) => {
     userMarker.bindPopup('<strong>Vị trí của bạn</strong>');
   }
 
-  map.setView([lat, lng], 14);
+  map.setView([lat, lng], 15);
 };
 
 const setCategory = (cat) => {
   activeCategory.value = cat;
   searchQuery.value = '';
-  fetchFacilities(userLocation.value.lat, userLocation.value.lng, cat);
+  fetchFacilities(userLocation.value.lat, userLocation.value.lng, '', cat);
 };
 
 const handleSearch = () => {
-  const query = searchQuery.value.trim() || activeCategory.value;
-  fetchFacilities(userLocation.value.lat, userLocation.value.lng, query);
+  const query = searchQuery.value.trim();
+  fetchFacilities(userLocation.value.lat, userLocation.value.lng, query, activeCategory.value);
 };
 
 // Gọi Photon API (dữ liệu OpenStreetMap miễn phí)
-const fetchFacilities = async (lat, lng, query) => {
+const fetchFacilities = async (lat, lng, customQuery = '', category = activeCategory.value) => {
   loading.value = true;
   statusText.value = 'Đang tìm kiếm...';
   clearMarkers();
 
   try {
-    const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=${lat}&lon=${lng}&limit=25`;
-    const res = await fetch(url);
-    const data = await res.json();
+    let endpoints = [];
+    if (customQuery) {
+      // Người dùng gõ từ khóa tìm kiếm tự do
+      endpoints.push(
+        `https://photon.komoot.io/api/?q=${encodeURIComponent(customQuery)}&lat=${lat}&lon=${lng}&limit=40`
+      );
+    } else {
+      // Tìm theo danh mục được chọn
+      if (category === 'nhà thuốc') {
+        // q=thuốc bắt trọn "Tiệm thuốc tây", "Nhà thuốc", "Quầy thuốc", "Thuốc tây"
+        // q=pharmacy bổ sung thêm các chuỗi hiện đại như Pharmacity
+        endpoints.push(
+          `https://photon.komoot.io/api/?q=thu%E1%BB%91c&lat=${lat}&lon=${lng}&limit=35&osm_tag=amenity:pharmacy`,
+          `https://photon.komoot.io/api/?q=pharmacy&lat=${lat}&lon=${lng}&limit=15&osm_tag=amenity:pharmacy`
+        );
+      } else if (category === 'bệnh viện') {
+        endpoints.push(
+          `https://photon.komoot.io/api/?q=b%E1%BB%87nh%20vi%E1%BB%87n&lat=${lat}&lon=${lng}&limit=35&osm_tag=amenity:hospital`,
+          `https://photon.komoot.io/api/?q=hospital&lat=${lat}&lon=${lng}&limit=15&osm_tag=amenity:hospital`
+        );
+      } else if (category === 'phòng khám') {
+        endpoints.push(
+          `https://photon.komoot.io/api/?q=ph%C3%B2ng%20kh%C3%A1m&lat=${lat}&lon=${lng}&limit=30&osm_tag=amenity:clinic`,
+          `https://photon.komoot.io/api/?q=tr%E1%BA%A1m%20y%20t%E1%BA%BF&lat=${lat}&lon=${lng}&limit=20&osm_tag=amenity:clinic`
+        );
+      }
+    }
 
+    const responses = await Promise.all(
+      endpoints.map(url => fetch(url).then(r => r.json()).catch(() => ({ features: [] })))
+    );
+
+    const seenIds = new Set();
     const items = [];
-    if (data && data.features) {
-      data.features.forEach((f, idx) => {
+
+    responses.forEach(data => {
+      if (!data || !data.features) return;
+      data.features.forEach(f => {
         const props = f.properties || {};
         const coords = f.geometry ? f.geometry.coordinates : null;
         if (!coords || coords.length < 2) return;
 
         const fLng = coords[0];
         const fLat = coords[1];
+        const id = props.osm_id || `${fLat.toFixed(5)}_${fLng.toFixed(5)}`;
+        if (seenIds.has(id)) return;
+        seenIds.add(id);
+
         const dist = calculateDistance(lat, lng, fLat, fLng);
 
-        // Phân loại
+        // Phân loại địa điểm chính xác dựa trên OSM tag và tên
+        const osmVal = (props.osm_value || '').toLowerCase();
         const nameLower = (props.name || '').toLowerCase();
         let type = 'CLINIC';
         let typeLabel = 'Phòng khám';
-        if (nameLower.includes('bệnh viện') || nameLower.includes('hospital')) {
+
+        if (osmVal === 'hospital' || nameLower.includes('bệnh viện') || nameLower.includes('hospital')) {
           type = 'HOSPITAL';
           typeLabel = 'Bệnh viện';
-        } else if (nameLower.includes('thuốc') || nameLower.includes('pharmacy')) {
+        } else if (osmVal === 'pharmacy' || nameLower.includes('thuốc') || nameLower.includes('pharmacy')) {
           type = 'PHARMACY';
           typeLabel = 'Nhà thuốc';
         }
@@ -306,7 +343,7 @@ const fetchFacilities = async (lat, lng, query) => {
         const address = addressParts.length > 0 ? addressParts.join(', ') : (props.city || 'Cần Thơ, Việt Nam');
 
         items.push({
-          id: props.osm_id || idx,
+          id: id,
           name: props.name || 'Cơ sở Y tế',
           address: address,
           city: props.city || '',
@@ -317,9 +354,9 @@ const fetchFacilities = async (lat, lng, query) => {
           distance: dist
         });
       });
-    }
+    });
 
-    // Sắp xếp theo khoảng cách gần nhất
+    // Sắp xếp tăng dần theo khoảng cách gần nhất
     items.sort((a, b) => a.distance - b.distance);
     facilities.value = items;
     renderMarkers();
@@ -348,17 +385,20 @@ const renderMarkers = () => {
 
     const marker = L.marker([f.latitude, f.longitude], { icon: markerIcon }).addTo(map);
     const popupContent = `
-      <div style="font-family: inherit; font-size: 0.85rem; max-width: 200px;">
-        <strong style="color: #1e293b; display: block; margin-bottom: 4px;">${f.name}</strong>
-        <span style="color: #64748b; font-size: 0.75rem;">${f.address}</span>
-        <div style="margin-top: 6px;">
-          <a href="https://www.google.com/maps/dir/?api=1&destination=${f.latitude},${f.longitude}" target="_blank" style="color: #0d6efd; font-weight: bold; text-decoration: none; font-size: 0.78rem;">
+      <div style="font-family: inherit; font-size: 0.85rem; max-width: 220px;">
+        <strong style="color: #1e293b; display: block; margin-bottom: 4px; font-size: 0.9rem;">${f.name}</strong>
+        <span style="color: #64748b; font-size: 0.78rem; display: block; margin-bottom: 6px;">${f.address}</span>
+        <div style="padding-top: 4px; border-top: 1px solid #f1f5f9;">
+          <a href="https://www.google.com/maps/dir/?api=1&destination=${f.latitude},${f.longitude}" target="_blank" style="color: #0d6efd; font-weight: 600; text-decoration: none; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px;">
             🧭 Chỉ đường Google Maps &rarr;
           </a>
         </div>
       </div>
     `;
     marker.bindPopup(popupContent);
+    marker.on('click', () => {
+      selectedFacilityId.value = f.id;
+    });
     facilityMarkers.push({ id: f.id, marker });
   });
 };
