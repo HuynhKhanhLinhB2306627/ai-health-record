@@ -39,6 +39,6 @@ public class MedicationReminder {
     public MedicationCourse getMedicationCourse() { return medicationCourse; }
     public void setMedicationCourse(MedicationCourse medicationCourse) { this.medicationCourse = medicationCourse; }
 
-    public boolean isNotified() { return isNotified; }
-    public void setNotified(boolean notified) { isNotified = notified; }
+    public boolean isNotified() { return isNotified != null && isNotified; }
+    public void setNotified(boolean notified) { this.isNotified = notified; }
 }

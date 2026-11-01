@@ -40,7 +40,7 @@ public class TelegramNotificationService {
 
         StringBuilder sb = new StringBuilder();
         sb.append("🔔 <b>[NHẮC NHỞ UỐNG THUỐC]</b>\n");
-        sb.append("Xin chào <b>").append(escapeHtml(profileName)).append("</b>, 30 phút nữa đến giờ uống thuốc theo phác đồ điều trị!\n\n");
+        sb.append("Xin chào <b>").append(escapeHtml(profileName)).append("</b>, đây là thông báo nhắc bạn đã đến cữ uống thuốc theo phác đồ điều trị!\n\n");
         sb.append("💊 <b>Tên thuốc:</b> ").append(escapeHtml(medicineName)).append("\n");
         sb.append("📏 <b>Liều lượng:</b> ").append(escapeHtml(dosage != null ? dosage : "Theo chỉ định")).append("\n");
         sb.append("⏰ <b>Thời điểm:</b> ").append(escapeHtml(timing != null ? timing : "Đúng giờ")).append("\n");

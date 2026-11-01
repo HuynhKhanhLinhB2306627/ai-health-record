@@ -23,48 +23,57 @@ public class ReminderSchedulerService {
     @Autowired
     private TelegramNotificationService telegramService;
 
-    @Scheduled(fixedRate = 60000) 
+    @Scheduled(fixedRate = 30000) 
     @Transactional
     public void checkAndSendReminders() {
         LocalDateTime now = LocalDateTime.now();
         
+        // Quét các cữ thuốc trong vòng 30 phút tới (kèm dung sai 10 phút trước đó nếu vừa tạo hoặc đến giờ uống)
+        LocalDateTime windowStart = now.minusMinutes(10);
+        LocalDateTime windowEnd = now.plusMinutes(30);
         
-        LocalDateTime thirtyMinsFromNow = now.plusMinutes(30);
-        LocalDateTime startTime = thirtyMinsFromNow.minusMinutes(5);
-        LocalDateTime endTime = thirtyMinsFromNow.plusMinutes(5);
-        
-        List<MedicationReminder> dueReminders = reminderRepository.findByReminderTimeBetween(startTime, endTime);
+        List<MedicationReminder> dueReminders = reminderRepository.findByReminderTimeBetween(windowStart, windowEnd);
         
         for (MedicationReminder reminder : dueReminders) {
-            if (reminder.getStatus() == MedicationReminder.ReminderStatus.PENDING && !reminder.isNotified()) {
+            if (reminder.getStatus() == MedicationReminder.ReminderStatus.PENDING && !Boolean.TRUE.equals(reminder.isNotified())) {
                 try {
-                    String email = reminder.getMedicationCourse().getHealthProfile().getUser().getEmail();
                     String profileName = reminder.getMedicationCourse().getHealthProfile().getFullName();
                     String medicineName = reminder.getMedicationCourse().getMedicine().getName();
-                    
-                    System.out.println("[Scheduler] Gửi nhắc nhở sớm 30p cho: " + email);
-
                     String dosage = reminder.getMedicationCourse().getDosage();
                     String timing = reminder.getMedicationCourse().getTiming();
                     String timeStr = reminder.getReminderTime().format(DateTimeFormatter.ofPattern("HH:mm"));
 
-                    emailService.sendMedicationReminder(email, profileName, medicineName, dosage, timing, timeStr);
-
-                    // Gửi thông báo đẩy qua Telegram nếu người dùng đã liên kết
                     com.healthrecord.healthrecord.entity.User user = reminder.getMedicationCourse().getHealthProfile().getUser();
+
+                    // 1. Gửi thông báo Telegram (Độc lập, ưu tiên cao nhất)
                     if (user != null && user.getTelegramChatId() != null && !user.getTelegramChatId().isBlank()) {
                         try {
-                            System.out.println("[Scheduler] Gửi nhắc nhở Telegram cho chat_id: " + user.getTelegramChatId());
-                            telegramService.sendMedicationReminder(user.getTelegramChatId(), profileName, medicineName, dosage, timing, timeStr);
+                            System.out.println("[Scheduler] Đang gửi nhắc nhở Telegram cho chat_id: " + user.getTelegramChatId() + " (Thuốc: " + medicineName + " lúc " + timeStr + ")");
+                            boolean sent = telegramService.sendMedicationReminder(user.getTelegramChatId(), profileName, medicineName, dosage, timing, timeStr);
+                            System.out.println("[Scheduler] Kết quả gửi Telegram: " + (sent ? "THÀNH CÔNG" : "THẤT BÀI"));
                         } catch (Exception te) {
                             System.err.println("[Scheduler] Lỗi gửi Telegram: " + te.getMessage());
                         }
+                    } else {
+                        System.out.println("[Scheduler] Người dùng chưa liên kết TelegramChatId cho hồ sơ: " + profileName);
                     }
-                    
+
+                    // 2. Gửi Email thông báo (Độc lập trong try-catch riêng để lỗi mail không làm chặn Telegram)
+                    try {
+                        String email = user != null ? user.getEmail() : null;
+                        if (email != null && !email.isBlank()) {
+                            System.out.println("[Scheduler] Đang gửi email nhắc nhở đến: " + email);
+                            emailService.sendMedicationReminder(email, profileName, medicineName, dosage, timing, timeStr);
+                        }
+                    } catch (Exception ee) {
+                        System.err.println("[Scheduler] Bỏ qua lỗi gửi Email: " + ee.getMessage());
+                    }
+
+                    // 3. Đánh dấu cữ thuốc này đã gửi thông báo
                     reminder.setNotified(true);
                     reminderRepository.save(reminder);
                 } catch (Exception e) {
-                    System.err.println("[Scheduler] Lỗi gửi mail: " + e.getMessage());
+                    System.err.println("[Scheduler] Lỗi khi xử lý cữ thuốc ID " + reminder.getId() + ": " + e.getMessage());
                 }
             }
         }
