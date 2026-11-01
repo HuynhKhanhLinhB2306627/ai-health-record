@@ -155,6 +155,9 @@ public class TelegramNotificationService {
     }
 
     private String escapeHtml(String text) {
-        return text != null ? org.springframework.web.util.HtmlUtils.htmlEscape(text) : "";
+        if (text == null) return "";
+        return text.replace("&", "&amp;")
+                   .replace("<", "&lt;")
+                   .replace(">", "&gt;");
     }
 }
