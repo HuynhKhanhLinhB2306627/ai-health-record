@@ -4,7 +4,6 @@ import Home from '../views/Home.vue'
 import Dashboard from '../views/Dashboard.vue'
 import Appointments from '../views/Appointments.vue'
 import AIPrediction from '../views/AIPrediction.vue'
-import Profile from '../views/Profile.vue'
 import Forum from '../views/Forum.vue'
 import Chat from '../views/Chat.vue'
 import Documents from '../views/Documents.vue'
@@ -12,12 +11,9 @@ import AdminDashboard from '../views/admin/AdminDashboard.vue'
 import Login from '../views/Login.vue'
 import Register from '../views/Register.vue'
 
-
 const routes = [
-  
-  
-  
-  {
+
+{
     path: '/',
     name: 'Home',
     component: Home,
@@ -42,11 +38,8 @@ const routes = [
     component: Register,
     meta: { title: 'Đăng ký tài khoản', public: true }
   },
-  
-  
-  
-  
-  {
+
+{
     path: '/',
     component: MainLayout,
     children: [
@@ -97,7 +90,7 @@ const routes = [
         path: 'vaccinations',
         name: 'Vaccinations',
         component: () => import('../views/Vaccinations.vue'),
-        meta: { title: 'Lịch sử tiêm chủng' }
+        meta: { title: 'Sổ tiêm chủng & Lịch hẹn' }
       },
       {
         path: 'insurance',
@@ -124,8 +117,7 @@ const routes = [
         meta: { title: 'Bản đồ Y tế' }
       },
 
-
-      {
+{
         path: 'profiles',
         name: 'Profiles',
         component: () => import('../views/Profiles.vue'),
@@ -151,7 +143,5 @@ const router = createRouter({
   history: createWebHistory(),
   routes
 })
-
-
 
 export default router

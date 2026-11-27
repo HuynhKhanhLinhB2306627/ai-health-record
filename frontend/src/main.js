@@ -8,7 +8,6 @@ import 'bootstrap/dist/css/bootstrap.min.css'
 import 'bootstrap-icons/font/bootstrap-icons.css'
 import 'bootstrap/dist/js/bootstrap.bundle.min.js'
 
-import './assets/css/main.css'
 import './style.css'
 
 
@@ -24,37 +23,24 @@ axios.defaults.baseURL = API_URL;
 
 axios.defaults.withCredentials = true;
 
-console.log("HealthRecord: API Base URL is set to:", axios.defaults.baseURL);
-
-
 window.onerror = function(msg, url, line, col, error) {
   console.error("LỖI HỆ THỐNG VUE:", msg, error);
 };
 
-
-
-
 const app = createApp(App)
 const pinia = createPinia()
 
-
 app.use(pinia)
 
-
 import('./router').then(({ default: router }) => {
-  
   setupRouterGuard(router)
 
   app.use(router)
   app.mount('#app')
-  console.log("HealthRecord: Vue App Started!");
 
-  
   setupAxiosInterceptor()
 }).catch(err => {
   console.error("HealthRecord: KHÔNG THỂ TẢI ROUTER (Lỗi nghiêm trọng):", err);
-  
-  
 });
 
 
@@ -158,8 +144,6 @@ function setupAxiosInterceptor() {
         originalRequest._retry = true;
         isRefreshing = true;
 
-        
-        const { useAuthStore } = await import('./stores/auth');
         const authStore = useAuthStore();
         
         try {

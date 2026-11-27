@@ -39,18 +39,15 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
-      // File uploads (now requires authentication via FileAccessController)
       '/uploads': {
         target: 'http://localhost:8080',
         changeOrigin: true,
         secure: false,
       },
-      // WebSocket for real-time features (chat, notifications)
       '/ws': {
         target: 'http://localhost:8080',
-        ws: true, // Enable WebSocket proxying
+        ws: true,
       },
-      // Logout endpoint (Thymeleaf form-based logout)
       '/logout': {
         target: 'http://localhost:8080',
         changeOrigin: true,
