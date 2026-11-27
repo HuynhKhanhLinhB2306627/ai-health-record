@@ -32,6 +32,9 @@
         <router-link to="/ai-prediction" class="nav-link-custom" active-class="active" title="Dự đoán Tim mạch">
           <i class="bi bi-robot"></i> <span v-if="!isCollapsed">AI Dự đoán tim mạch</span>
         </router-link>
+        <router-link to="/ai-consulting" class="nav-link-custom" active-class="active" title="Trợ lý Tư vấn AI">
+          <i class="bi bi-chat-heart-fill"></i> <span v-if="!isCollapsed">AI Tư vấn sức khỏe</span>
+        </router-link>
         
         <div class="nav-label text-muted small fw-bold px-3 mb-2 mt-3" v-if="!isCollapsed">Y TẾ & LỊCH TRÌNH</div>
         <router-link to="/appointments" class="nav-link-custom" active-class="active" title="Lịch hẹn khám">

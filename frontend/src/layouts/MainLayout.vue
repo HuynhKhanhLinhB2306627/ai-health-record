@@ -1,15 +1,11 @@
 <template>
   <div class="app-wrapper d-flex w-100 h-100 overflow-hidden">
-    
     <div v-if="showMobileMenu" class="mobile-overlay d-lg-none" @click="showMobileMenu = false"></div>
 
-    
-    <AppSidebar :user-role="userRole" :class="{ 'mobile-show': showMobileMenu }" @click="showMobileMenu = false" />
+    <AppSidebar :class="{ 'mobile-show': showMobileMenu }" @click="showMobileMenu = false" />
 
-    
     <div class="main-container flex-grow-1 d-flex flex-column overflow-hidden position-relative">
       <AppHeader @toggle-mobile-menu="showMobileMenu = !showMobileMenu" />
-      
       
       <main class="content-area flex-grow-1 overflow-y-auto overflow-x-hidden p-0 position-relative">
         <router-view v-slot="{ Component, route }">
@@ -19,38 +15,26 @@
             </div>
           </transition>
         </router-view>
-        <AppFooter />
+        <AppFooter v-if="!isFullHeightPage" />
       </main>
     </div>
 
-    <!-- AI Chat Widget -->
-    <AiChatWidget />
-
+    <AiChatWidget v-if="$route.path !== '/ai-consulting'" />
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
-import axios from 'axios';
+import { ref, computed } from 'vue';
+import { useRoute } from 'vue-router';
 import AppSidebar from '../components/layout/AppSidebar.vue';
 import AppHeader from '../components/layout/AppHeader.vue';
 import AppFooter from '../components/layout/AppFooter.vue';
 import AiChatWidget from '../components/AiChatWidget.vue';
 
-
+const route = useRoute();
 const showMobileMenu = ref(false);
-const userRole = ref('USER');
 
-const fetchUserInfo = async () => {
-  try {
-    const res = await axios.get('/api/auth/me');
-    userRole.value = res.data.role;
-  } catch (err) {
-    console.error("Lỗi lấy thông tin user role:", err);
-  }
-};
-
-onMounted(fetchUserInfo);
+const isFullHeightPage = computed(() => ['/ai-consulting', '/chat', '/facilities'].includes(route.path));
 </script>
 
 <style scoped>

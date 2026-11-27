@@ -52,14 +52,5 @@ export const toast = {
       reverseButtons: true
     });
     return result.isConfirmed;
-  },
-  
-  alert: (title, text, icon = 'info') => {
-    Swal.fire({
-      title: title,
-      text: text,
-      icon: icon,
-      confirmButtonColor: '#0d6efd'
-    });
   }
 };
