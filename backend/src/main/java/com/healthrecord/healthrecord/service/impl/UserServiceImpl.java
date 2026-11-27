@@ -1,14 +1,11 @@
 package com.healthrecord.healthrecord.service.impl;
 
 import com.healthrecord.healthrecord.dto.RegistrationDto;
-import com.healthrecord.healthrecord.dto.UserDto; 
-import com.healthrecord.healthrecord.dto.UserProfileDto;
 import com.healthrecord.healthrecord.entity.HealthProfile;
 import com.healthrecord.healthrecord.entity.User;
 import com.healthrecord.healthrecord.repository.HealthProfileRepository;
 import com.healthrecord.healthrecord.repository.UserRepository;
 import com.healthrecord.healthrecord.service.UserService;
-import com.healthrecord.healthrecord.util.SecurityUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -24,7 +21,6 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public User registerUser(RegistrationDto dto) {
-        
         if (userRepository.findByEmail(dto.getEmail()).isPresent()) {
             throw new IllegalStateException("Email already exists!");
         }
@@ -32,8 +28,6 @@ public class UserServiceImpl implements UserService {
         newUser.setFullName(dto.getFullName());
         newUser.setEmail(dto.getEmail());
         newUser.setPassword(passwordEncoder.encode(dto.getPassword()));
-
-        
         newUser.setPhoneNumber(dto.getPhoneNumber());
 
         User savedUser = userRepository.save(newUser);
@@ -47,24 +41,6 @@ public class UserServiceImpl implements UserService {
 
         healthProfileRepository.save(profile);
         return savedUser;
-    }
-
-    @Override
-    public void updateUserProfile(UserProfileDto userProfileDto) {
-        
-    }
-
-    
-    @Override
-    @Transactional
-    public void updateUserInfo(UserDto userDto) {
-        User currentUser = SecurityUtils.getCurrentUser();
-        if (currentUser != null) {
-            currentUser.setFullName(userDto.getFullName());
-            currentUser.setPhoneNumber(userDto.getPhoneNumber());
-            
-            userRepository.save(currentUser);
-        }
     }
 
     @Override
