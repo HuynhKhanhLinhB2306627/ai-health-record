@@ -7,12 +7,15 @@ import com.healthrecord.healthrecord.entity.User;
 import com.healthrecord.healthrecord.repository.AppointmentRepository;
 import com.healthrecord.healthrecord.repository.HealthProfileRepository;
 import com.healthrecord.healthrecord.service.AppointmentService;
+import com.healthrecord.healthrecord.service.NotificationService;
 import com.healthrecord.healthrecord.service.ProfileAccessService;
+import com.healthrecord.healthrecord.service.TelegramNotificationService;
 import com.healthrecord.healthrecord.util.SecurityUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,6 +29,8 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Autowired private AppointmentRepository appointmentRepository;
     @Autowired private HealthProfileRepository healthProfileRepository;
     @Autowired private ProfileAccessService profileAccessService;
+    @Autowired private TelegramNotificationService telegramService;
+    @Autowired private NotificationService notificationService;
 
     
     private HealthProfile validateProfileAccess(Long profileId, boolean requireEditorRole) {
@@ -93,6 +98,30 @@ public class AppointmentServiceImpl implements AppointmentService {
         appointment.setDiagnosis(dto.getDiagnosis());
 
         appointmentRepository.save(appointment);
+
+        try {
+            User owner = profile.getUser();
+            if (owner != null && appointment.getAppointmentDate() != null) {
+                String timeStr = appointment.getAppointmentDate().format(DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy"));
+                String actionText = (dto.getId() != null) ? "Cập nhật lịch khám: " : "Lên lịch khám mới: ";
+                
+                notificationService.createAndSendNotification(owner, actionText + appointment.getReason() + " (" + timeStr + ")", "/appointments");
+
+                if (owner.getTelegramChatId() != null && !owner.getTelegramChatId().isBlank()) {
+                    telegramService.sendAppointmentNotification(
+                            owner.getTelegramChatId(),
+                            profile.getFullName(),
+                            appointment.getReason(),
+                            appointment.getDoctorName(),
+                            appointment.getLocation(),
+                            timeStr,
+                            false
+                    );
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("[AppointmentService] Lỗi gửi thông báo lịch hẹn: " + e.getMessage());
+        }
     }
 
     @Override

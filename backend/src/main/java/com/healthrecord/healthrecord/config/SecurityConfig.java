@@ -14,7 +14,6 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -59,9 +58,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/css/**", "/js/**", "/images/**", "/webjars/**", "/assets/**", "/index.html", "/favicon.ico", "/vite.svg").permitAll()
-                        
-                        
-                        .requestMatchers(
+
+.requestMatchers(
                                 "/", "/home", "/register", "/login", "/error",
                                 "/dashboard", "/appointments", "/medications", "/ai-prediction",
                                 "/forum", "/chat", "/documents", "/vaccinations", "/insurance",
@@ -70,9 +68,8 @@ public class SecurityConfig {
                                 "/api/auth/login", "/api/auth/register", "/api/auth/refresh"
                         ).permitAll()
                         .requestMatchers("/uploads/**").permitAll()
-                        
-                        
-                        .requestMatchers("/ws/**").permitAll()
+
+.requestMatchers("/ws/**").permitAll()
                         .requestMatchers("/admin/**", "/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )

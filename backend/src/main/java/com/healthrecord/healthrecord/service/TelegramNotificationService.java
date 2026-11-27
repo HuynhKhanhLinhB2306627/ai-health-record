@@ -53,6 +53,63 @@ public class TelegramNotificationService {
     }
 
     /**
+     * Gửi tin nhắn thông báo hoặc nhắc nhở lịch hẹn khám bệnh qua Telegram
+     */
+    public boolean sendAppointmentNotification(String chatId, String profileName, String reason, String doctorName, String location, String appointmentTimeStr, boolean isReminder) {
+        if (botToken == null || botToken.isBlank() || chatId == null || chatId.isBlank()) {
+            return false;
+        }
+
+        StringBuilder sb = new StringBuilder();
+        if (isReminder) {
+            sb.append("⏰ <b>[NHẮC HẸN KHÁM BỆNH SẮP TỚI]</b>\n");
+            sb.append("Xin chào <b>").append(escapeHtml(profileName)).append("</b>, bạn có lịch hẹn khám sắp diễn ra:\n\n");
+        } else {
+            sb.append("📅 <b>[THÔNG BÁO LỊCH HẸN KHÁM BỆNH]</b>\n");
+            sb.append("Xin chào <b>").append(escapeHtml(profileName)).append("</b>, lịch hẹn khám của bạn đã được ghi nhận vào hệ thống:\n\n");
+        }
+        sb.append("📋 <b>Lý do khám:</b> ").append(escapeHtml(reason != null ? reason : "Khám sức khỏe")).append("\n");
+        sb.append("⏱️ <b>Thời gian:</b> ").append(escapeHtml(appointmentTimeStr)).append("\n");
+        if (doctorName != null && !doctorName.isBlank()) {
+            sb.append("👨‍⚕️ <b>Bác sĩ:</b> ").append(escapeHtml(doctorName)).append("\n");
+        }
+        if (location != null && !location.isBlank()) {
+            sb.append("🏥 <b>Địa điểm:</b> ").append(escapeHtml(location)).append("\n");
+        }
+        sb.append("\n💡 <i>Lời dặn: Vui lòng đến trước 15 phút, chuẩn bị sẵn hồ sơ bệnh án hoặc thẻ BHYT (nếu có)!</i>\n");
+        sb.append("──────────────────────\n");
+        sb.append("🏥 <i>Hệ thống Quản lý Hồ sơ Sức khỏe Điện tử</i>");
+
+        return sendMessage(chatId, sb.toString());
+    }
+
+    /**
+     * Gửi tin nhắn thông báo nhắc hẹn tiêm chủng qua Telegram
+     */
+    public boolean sendVaccinationReminder(String chatId, String profileName, String vaccineName, Integer doseNumber, String dueDateStr, String remainingDaysStr, String location) {
+        if (botToken == null || botToken.isBlank() || chatId == null || chatId.isBlank()) {
+            return false;
+        }
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("💉 <b>[NHẮC LỊCH HẸN TIÊM CHỦNG]</b>\n");
+        sb.append("Xin chào <b>").append(escapeHtml(profileName)).append("</b>, bạn có lịch hẹn tiêm chủng sắp đến hạn (<b>").append(escapeHtml(remainingDaysStr)).append("</b>):\n\n");
+        sb.append("🛡️ <b>Vắc-xin:</b> ").append(escapeHtml(vaccineName)).append("\n");
+        if (doseNumber != null && doseNumber > 0) {
+            sb.append("🔢 <b>Mũi tiêm:</b> Mũi thứ ").append(doseNumber).append("\n");
+        }
+        sb.append("📅 <b>Ngày hẹn tiêm:</b> ").append(escapeHtml(dueDateStr)).append("\n");
+        if (location != null && !location.isBlank()) {
+            sb.append("🏥 <b>Địa điểm:</b> ").append(escapeHtml(location)).append("\n");
+        }
+        sb.append("\n💡 <i>Lời dặn: Giữ gìn sức khỏe, mang theo sổ tiêm chủng hoặc giấy tờ tùy thân. Nếu đang sốt hoặc điều trị cấp tính, hãy tham khảo ý kiến bác sĩ trước khi tiêm!</i>\n");
+        sb.append("──────────────────────\n");
+        sb.append("🏥 <i>Hệ thống Quản lý Hồ sơ Sức khỏe Điện tử</i>");
+
+        return sendMessage(chatId, sb.toString());
+    }
+
+    /**
      * Gửi tin nhắn kiểm tra kết nối Telegram
      */
     public boolean sendTestNotification(String chatId, String userName) {

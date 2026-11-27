@@ -15,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 
 @Service
 @Transactional
@@ -69,32 +68,101 @@ public class VaccinationServiceImpl implements VaccinationService {
 
     @Override
     public void saveVaccination(VaccinationDto dto) {
-        
-        HealthProfile profile = validateProfileAccess(dto.getProfileId(), true);
-        if (profile == null) {
-            throw new IllegalArgumentException("Hồ sơ không tồn tại hoặc không có quyền truy cập.");
-        }
-
         Vaccination vaccination;
+        HealthProfile profile;
+
         if (dto.getId() != null) {
             vaccination = vaccinationRepository.findById(dto.getId())
                     .orElseThrow(() -> new IllegalArgumentException("Dữ liệu tiêm chủng không tồn tại"));
 
-            
+            Long profileId = dto.getProfileId() != null 
+                    ? dto.getProfileId() 
+                    : (vaccination.getHealthProfile() != null ? vaccination.getHealthProfile().getId() : null);
+
+            profile = validateProfileAccess(profileId, true);
+            if (profile == null) {
+                throw new IllegalArgumentException("Hồ sơ không tồn tại hoặc không có quyền truy cập.");
+            }
+
             if (!vaccination.getHealthProfile().getId().equals(profile.getId())) {
                 throw new SecurityException("Dữ liệu không khớp với hồ sơ.");
             }
         } else {
+            profile = validateProfileAccess(dto.getProfileId(), true);
+            if (profile == null) {
+                throw new IllegalArgumentException("Hồ sơ không tồn tại hoặc không có quyền truy cập.");
+            }
             vaccination = new Vaccination();
             vaccination.setHealthProfile(profile);
         }
 
-        vaccination.setVaccineName(dto.getVaccineName());
-        vaccination.setDoseNumber(dto.getDoseNumber());
-        vaccination.setVaccinationDate(dto.getVaccinationDate());
+        String status = dto.getStatus() != null && !dto.getStatus().isBlank() ? dto.getStatus() : "COMPLETED";
+        int dose = dto.getDoseNumber() != null && dto.getDoseNumber() > 0 ? dto.getDoseNumber() : 1;
+        java.time.LocalDate date = dto.getVaccinationDate();
+        java.time.LocalDate nextDate = "SCHEDULED".equals(status) ? null : dto.getNextDoseDate();
+        validateBusinessRules(profile, dto.getId(), dto.getVaccineName(), dose, status, date, nextDate,
+                dto.getId() != null ? vaccination.getVaccinationDate() : null);
+
+        vaccination.setVaccineName(dto.getVaccineName().trim());
+        vaccination.setDoseNumber(dose);
+        vaccination.setVaccinationDate(date);
+        vaccination.setNextDoseDate(nextDate);
+        vaccination.setStatus(status);
+        vaccination.setLotNumber(dto.getLotNumber());
+        vaccination.setManufacturer(dto.getManufacturer());
+        vaccination.setDiseasePrevented(dto.getDiseasePrevented());
+        vaccination.setReactionNotes(dto.getReactionNotes());
         vaccination.setLocation(dto.getLocation());
 
         vaccinationRepository.save(vaccination);
+    }
+
+    /**
+     * Ràng buộc nghiệp vụ sổ tiêm chủng:
+     * - COMPLETED: ngày tiêm là ngày thực tế, không được ở tương lai; ngày hẹn mũi kế (nếu có) phải sau ngày tiêm.
+     * - SCHEDULED: ngày hẹn không được ở quá khứ (trừ khi giữ nguyên ngày hẹn cũ khi sửa thông tin khác).
+     * - Không trùng số mũi của cùng một vắc-xin trong cùng hồ sơ.
+     * - Thứ tự thời gian các mũi phải tăng dần theo số mũi.
+     */
+    private void validateBusinessRules(HealthProfile profile, Long id, String vaccineName, int dose, String status,
+                                       java.time.LocalDate date, java.time.LocalDate nextDate,
+                                       java.time.LocalDate oldDate) {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        if (date == null) throw new IllegalArgumentException("Ngày tiêm / ngày hẹn không được để trống.");
+
+        if ("COMPLETED".equals(status)) {
+            if (date.isAfter(today)) {
+                throw new IllegalArgumentException("Ngày tiêm thực tế không thể ở tương lai. Nếu chưa tiêm, hãy lưu dạng lịch hẹn.");
+            }
+            if (nextDate != null && !nextDate.isAfter(date)) {
+                throw new IllegalArgumentException("Ngày hẹn mũi tiếp theo phải sau ngày tiêm.");
+            }
+        } else if ("SCHEDULED".equals(status)) {
+            boolean unchanged = oldDate != null && oldDate.equals(date);
+            if (date.isBefore(today) && !unchanged) {
+                throw new IllegalArgumentException("Ngày hẹn tiêm phải từ hôm nay trở đi.");
+            }
+        } else {
+            throw new IllegalArgumentException("Trạng thái mũi tiêm không hợp lệ.");
+        }
+
+        String name = vaccineName.trim().toLowerCase();
+        for (Vaccination other : vaccinationRepository.findByHealthProfile(profile)) {
+            if (id != null && id.equals(other.getId())) continue;
+            if (other.getVaccineName() == null || !other.getVaccineName().trim().toLowerCase().equals(name)) continue;
+            int otherDose = other.getDoseNumber() != null ? other.getDoseNumber() : 1;
+            java.time.LocalDate otherDate = other.getVaccinationDate();
+            if (otherDose == dose) {
+                throw new IllegalArgumentException("Mũi " + dose + " của vắc-xin này đã có trong sổ tiêm.");
+            }
+            if (otherDate == null) continue;
+            if (otherDose < dose && !otherDate.isBefore(date)) {
+                throw new IllegalArgumentException("Ngày của mũi " + dose + " phải sau ngày mũi " + otherDose + ".");
+            }
+            if (otherDose > dose && !otherDate.isAfter(date)) {
+                throw new IllegalArgumentException("Ngày của mũi " + dose + " phải trước ngày mũi " + otherDose + ".");
+            }
+        }
     }
 
     @Override

@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,19 +24,25 @@ public class ChatService {
     @Autowired private MessageRepository messageRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private BlockListRepository blockListRepository;
-
-    @Autowired private com.healthrecord.healthrecord.repository.NotificationRepository notificationRepository;
     @Autowired private NotificationService notificationService;
     @Autowired private org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate;
 
     public List<ChatRoomDto> getMyRoomDtos() {
         User currentUser = SecurityUtils.getCurrentUser();
+        if (currentUser == null) return new ArrayList<>();
         List<ChatRoomMember> memberships = chatRoomMemberRepository.findByUser(currentUser);
 
         List<ChatRoomDto> dtos = new ArrayList<>();
         for (ChatRoomMember member : memberships) {
             dtos.add(convertToDto(member.getChatRoom(), currentUser));
         }
+
+        dtos.sort((a, b) -> {
+            String actA = a.getLastActivity() != null ? a.getLastActivity() : "";
+            String actB = b.getLastActivity() != null ? b.getLastActivity() : "";
+            return actB.compareTo(actA);
+        });
+
         return dtos;
     }
 
@@ -67,7 +74,6 @@ public class ChatService {
                 targetId = target.getId();
                 avatar = getUserAvatar(target);
                 
-                
                 blockedByMe = blockListRepository.existsByBlockerAndBlocked(currentUser, target);
                 blockedByTarget = blockListRepository.existsByBlockerAndBlocked(target, currentUser);
             }
@@ -76,7 +82,44 @@ public class ChatService {
         ChatRoomDto dto = new ChatRoomDto(room.getId(), displayName, targetId, avatar);
         dto.setBlockedByMe(blockedByMe);
         dto.setBlockedByTarget(blockedByTarget);
+
+        Message lastMsg = messageRepository.findFirstByChatRoomOrderBySentAtDesc(room);
+        if (lastMsg != null) {
+            dto.setLastMessage(lastMsg.getContent());
+            dto.setLastMessageTime(formatMessageTime(lastMsg.getSentAt()));
+            dto.setLastActivity(lastMsg.getSentAt() != null ? lastMsg.getSentAt().toString() : "");
+        } else if (room.getCreatedAt() != null) {
+            dto.setLastActivity(room.getCreatedAt().toString());
+        }
+
+        long unread = messageRepository.countByChatRoomAndReceiverAndIsReadFalse(room, currentUser);
+        dto.setUnreadCount(unread);
+
         return dto;
+    }
+
+    private String formatMessageTime(java.time.LocalDateTime sentAt) {
+        if (sentAt == null) return "";
+        LocalDate today = LocalDate.now();
+        LocalDate msgDate = sentAt.toLocalDate();
+        if (msgDate.equals(today)) {
+            return sentAt.format(DateTimeFormatter.ofPattern("HH:mm"));
+        } else if (msgDate.equals(today.minusDays(1))) {
+            return "Hôm qua";
+        } else if (msgDate.getYear() == today.getYear()) {
+            return sentAt.format(DateTimeFormatter.ofPattern("dd/MM"));
+        } else {
+            return sentAt.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        }
+    }
+
+    public void markRoomAsRead(Long roomId) {
+        User currentUser = SecurityUtils.getCurrentUser();
+        if (currentUser == null) return;
+        ChatRoom room = chatRoomRepository.findById(roomId).orElse(null);
+        if (room != null) {
+            messageRepository.markMessagesAsRead(room, currentUser);
+        }
     }
 
     public List<ChatMessageDto> getRoomHistory(Long roomId) {
@@ -87,11 +130,15 @@ public class ChatService {
             return new ArrayList<>();
         }
 
+        messageRepository.markMessagesAsRead(room, currentUser);
+
         List<Message> messages = messageRepository.findByChatRoomOrderBySentAtAsc(room);
 
         return messages.stream().map(msg -> {
             String timeStr = (msg.getSentAt() != null) ?
                     msg.getSentAt().format(DateTimeFormatter.ofPattern("HH:mm")) : "Unknown";
+            String dateStr = (msg.getSentAt() != null) ?
+                    msg.getSentAt().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")) : "";
 
             String senderName = "Unknown";
             String senderEmail = "";
@@ -102,7 +149,7 @@ public class ChatService {
                 avatar = getUserAvatar(msg.getSender());
             }
 
-            return new ChatMessageDto(
+            ChatMessageDto dto = new ChatMessageDto(
                     msg.getId(),
                     msg.getContent(),
                     senderName,
@@ -111,6 +158,9 @@ public class ChatService {
                     timeStr,
                     ChatMessageDto.MessageType.CHAT
             );
+            dto.setRoomId(roomId);
+            dto.setDate(dateStr);
+            return dto;
         }).collect(Collectors.toList());
     }
 
@@ -119,11 +169,14 @@ public class ChatService {
         String timeStr = (savedMsg.getSentAt() != null) 
                 ? savedMsg.getSentAt().format(DateTimeFormatter.ofPattern("HH:mm")) 
                 : "Now";
+        String dateStr = (savedMsg.getSentAt() != null)
+                ? savedMsg.getSentAt().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
+                : LocalDate.now().toString();
         
         User sender = savedMsg.getSender();
         String avatar = getUserAvatar(sender);
 
-        return new ChatMessageDto(
+        ChatMessageDto dto = new ChatMessageDto(
                 savedMsg.getId(),
                 savedMsg.getContent(),
                 sender.getFullName(),
@@ -132,6 +185,18 @@ public class ChatService {
                 timeStr,
                 ChatMessageDto.MessageType.CHAT
         );
+        dto.setRoomId(roomId);
+        dto.setDate(dateStr);
+
+        if (savedMsg.getReceiver() != null && !savedMsg.getReceiver().getId().equals(sender.getId())) {
+            try {
+                messagingTemplate.convertAndSend("/topic/users/" + savedMsg.getReceiver().getId() + "/chat", dto);
+            } catch (Exception e) {
+                // Ignore
+            }
+        }
+
+        return dto;
     }
 
     public String getUserAvatar(User user) {

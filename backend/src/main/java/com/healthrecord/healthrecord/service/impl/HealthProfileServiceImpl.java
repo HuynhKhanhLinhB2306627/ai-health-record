@@ -39,34 +39,24 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     @Transactional
     public List<HealthProfile> findAllProfilesByCurrentUser() {
         User currentUser = SecurityUtils.getCurrentUser();
-        System.out.println("findAllProfilesByCurrentUser for user: " + (currentUser != null ? currentUser.getEmail() : "NULL"));
-        
         if (currentUser != null) {
             List<HealthProfile> profiles = healthProfileRepository.findByUserId(currentUser.getId());
-            System.out.println("Found " + profiles.size() + " profiles in DB");
-            
-            
             if (profiles.isEmpty()) {
-                System.out.println("Creating default profile 'Tôi' for user " + currentUser.getEmail());
                 HealthProfile defaultProfile = new HealthProfile();
                 defaultProfile.setUser(currentUser);
                 defaultProfile.setProfileName("Tôi");
                 defaultProfile.setFullName(currentUser.getFullName() != null ? currentUser.getFullName() : "Người dùng");
-                
                 defaultProfile.setDateOfBirth(java.time.LocalDate.of(1990, 1, 1)); 
                 defaultProfile.setGender("Nam");
                 defaultProfile.setEmergencyContactPhone(currentUser.getPhoneNumber());
                 
                 try {
                     HealthProfile saved = healthProfileRepository.save(defaultProfile);
-                    System.out.println("Saved default profile with ID: " + saved.getId());
-                    
                     List<HealthProfile> newList = new ArrayList<>();
                     newList.add(saved);
                     return newList;
                 } catch (Exception e) {
-                    System.err.println("FAILED TO SAVE DEFAULT PROFILE: " + e.getMessage());
-                    e.printStackTrace();
+                    // Ignore or fallback to empty list
                 }
             }
             return profiles;

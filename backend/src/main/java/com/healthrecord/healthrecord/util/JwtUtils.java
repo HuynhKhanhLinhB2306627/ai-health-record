@@ -19,19 +19,12 @@ public class JwtUtils {
     @Value("${jwt.access.expiration}")
     private long jwtExpiration;
 
-    @Value("${jwt.refresh.expiration}")
-    private long refreshExpiration;
-
     private SecretKey getSigningKey() {
         return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
     public String generateToken(String email) {
         return buildToken(email, jwtExpiration);
-    }
-
-    public String generateRefreshToken(String email) {
-        return buildToken(email, refreshExpiration);
     }
 
     private String buildToken(String email, long expiration) {
@@ -66,14 +59,6 @@ public class JwtUtils {
             return true;
         } catch (JwtException | IllegalArgumentException e) {
             return false;
-        }
-    }
-
-    public boolean isTokenExpired(String token) {
-        try {
-            return extractClaim(token, Claims::getExpiration).before(new Date());
-        } catch (Exception e) {
-            return true;
         }
     }
 }

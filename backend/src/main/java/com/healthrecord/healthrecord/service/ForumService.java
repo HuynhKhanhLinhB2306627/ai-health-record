@@ -114,6 +114,11 @@ public class ForumService {
 
     @Transactional
     public void createPost(String title, String content, Long categoryId, MultipartFile file, boolean isPublic) {
+        createPost(title, content, categoryId, file, isPublic, false);
+    }
+
+    @Transactional
+    public void createPost(String title, String content, Long categoryId, MultipartFile file, boolean isPublic, boolean isAnonymous) {
         User user = SecurityUtils.getCurrentUser();
         Category category = categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new IllegalArgumentException("Invalid Category ID"));
@@ -124,6 +129,7 @@ public class ForumService {
         post.setAuthor(user);
         post.setCategory(category);
         post.setPublic(isPublic);
+        post.setAnonymous(isAnonymous);
         post.setStatus(Post.PostStatus.PENDING);
 
         
@@ -162,6 +168,11 @@ public class ForumService {
 
     @Transactional
     public void updatePost(Long postId, String title, String content, Long categoryId, MultipartFile file, boolean removeImage, boolean isPublic) {
+        updatePost(postId, title, content, categoryId, file, removeImage, isPublic, false);
+    }
+
+    @Transactional
+    public void updatePost(Long postId, String title, String content, Long categoryId, MultipartFile file, boolean removeImage, boolean isPublic, boolean isAnonymous) {
         User user = SecurityUtils.getCurrentUser();
         Post post = postRepository.findById(postId).orElseThrow();
         
@@ -176,6 +187,7 @@ public class ForumService {
         post.setContent(content);
         post.setCategory(category);
         post.setPublic(isPublic);
+        post.setAnonymous(isAnonymous);
         post.setStatus(Post.PostStatus.PENDING);
 
         

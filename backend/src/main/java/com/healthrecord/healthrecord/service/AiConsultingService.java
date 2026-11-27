@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.healthrecord.healthrecord.entity.AiChatMessage;
 import com.healthrecord.healthrecord.entity.AiChatSession;
+import com.healthrecord.healthrecord.entity.Allergy;
 import com.healthrecord.healthrecord.entity.Appointment;
 import com.healthrecord.healthrecord.entity.BodyMetric;
 import com.healthrecord.healthrecord.entity.HealthProfile;
@@ -13,7 +14,6 @@ import com.healthrecord.healthrecord.entity.Medicine;
 import com.healthrecord.healthrecord.entity.ProfileAccess;
 import com.healthrecord.healthrecord.entity.User;
 import com.healthrecord.healthrecord.entity.Vaccination;
-import com.healthrecord.healthrecord.repository.AiChatSessionRepository;
 import com.healthrecord.healthrecord.repository.AppointmentRepository;
 import com.healthrecord.healthrecord.repository.VaccinationRepository;
 import com.healthrecord.healthrecord.util.SecurityUtils;
@@ -33,7 +33,6 @@ import java.time.Period;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -49,6 +48,9 @@ public class AiConsultingService {
 
     @Value("${gemini.api.url}")
     private String apiUrl;
+
+    @Value("${ai.python.url:http://localhost:8000}")
+    private String pythonAiBaseUrl;
 
     @Autowired
     private RestTemplate restTemplate;
@@ -79,10 +81,12 @@ public class AiConsultingService {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    @Transactional
     public String getAdvice(String userQuestion) {
         return getAdvice(userQuestion, null, null).getAnswer();
     }
 
+    @Transactional
     public AiAdviceResponse getAdvice(String userQuestion, Long profileId, Long sessionId) {
         String normalizedQuestion = userQuestion != null ? userQuestion.trim() : "";
         if (normalizedQuestion.isEmpty()) {
@@ -95,68 +99,43 @@ public class AiConsultingService {
         }
 
         ProfileAccess.AccessLevel accessLevel = resolveAccessLevel(profile);
-        
-        
+
         User currentUser = SecurityUtils.getCurrentUser();
         AiChatSession session = null;
-        if (currentUser != null) {
-            if (sessionId != null) {
-                session = aiChatSessionRepository.findById(sessionId).orElse(null);
-            }
-            if (session == null) {
-                session = new AiChatSession();
-                session.setUser(currentUser);
-                session.setTitle(normalizedQuestion.length() > 30 ? normalizedQuestion.substring(0, 27) + "..." : normalizedQuestion);
-                session = aiChatSessionRepository.save(session);
-            }
-            AiChatMessage userMsg = new AiChatMessage();
-            userMsg.setSession(session);
-            userMsg.setRole(AiChatMessage.Role.USER);
-            userMsg.setContent(normalizedQuestion);
-            session.getMessages().add(userMsg);
+        if (currentUser != null && sessionId != null) {
+            session = aiChatSessionRepository.findById(sessionId)
+                    .filter(s -> s.getUser() != null && Objects.equals(s.getUser().getId(), currentUser.getId()))
+                    .orElse(null);
         }
 
         EmergencyCheck emergencyCheck = evaluateEmergency(normalizedQuestion);
         if (emergencyCheck.isEmergency()) {
             AiAdviceResponse emergencyRes = AiAdviceResponse.emergency(emergencyCheck.getMessage(), profile.getId(), accessLevel.name());
+            session = saveConversationExchange(currentUser, session, normalizedQuestion, emergencyRes);
             emergencyRes.setSessionId(session != null ? session.getId() : null);
-            saveAiResponseToHistory(session, emergencyRes);
             return emergencyRes;
         }
 
         String healthContext = buildHealthContext(profile, accessLevel);
-        String prompt = buildPrompt(normalizedQuestion, healthContext, accessLevel, session);
-
-        if (apiKey == null || apiKey.trim().isEmpty()) {
-            AiAdviceResponse errRes = AiAdviceResponse.systemError(
-                    "Chưa cấu hình Gemini API key. Hãy đặt biến môi trường GEMINI_API_KEY trước khi dùng AI.",
-                    profile.getId(),
-                    accessLevel.name()
-            );
-            errRes.setSessionId(session != null ? session.getId() : null);
-            return errRes;
-        }
+        String chatHistory = buildHistoryText(session);
 
         try {
-            String rawText = callGemini(prompt);
-            AiAdviceResponse response = parseAiResponse(rawText);
+            AiAdviceResponse response = callPythonRag(normalizedQuestion, healthContext, chatHistory);
             response.setProfileId(profile.getId());
             response.setAccessLevel(accessLevel.name());
             response.setSuccess(true);
+
+            session = saveConversationExchange(currentUser, session, normalizedQuestion, response);
             response.setSessionId(session != null ? session.getId() : null);
-            
-            saveAiResponseToHistory(session, response);
-            
+
             return response;
         } catch (Exception e) {
             e.printStackTrace();
-            String errorMsg = "Lỗi kết nối AI: " + e.getMessage();
-            if (e.getMessage() != null && e.getMessage().contains("404")) {
-                errorMsg = "Không tìm thấy mô hình AI (404). Vui lòng kiểm tra lại phiên bản model trong cấu hình.";
-            } else if (e.getMessage() != null && e.getMessage().contains("403")) {
-                errorMsg = "Lỗi xác thực (403). Vui lòng kiểm tra lại API Key.";
-            } else if (e.getMessage() != null && (e.getMessage().contains("503") || e.getMessage().contains("UNAVAILABLE") || e.getMessage().contains("high demand"))) {
-                errorMsg = "Hệ thống AI đang quá tải. Vui lòng thử lại sau ít phút. 🙏";
+            String errorMsg = "Lỗi kết nối RAG AI Server: " + e.getMessage();
+            if (e.getMessage() != null && e.getMessage().contains("OPENAI_API_KEY")) {
+                errorMsg = "Chưa cấu hình OPENAI_API_KEY trong file .env cho hệ thống RAG.";
+            } else if (e.getMessage() != null && (e.getMessage().contains("Connection refused") || e.getMessage().contains("I/O error"))) {
+                errorMsg = "Không kết nối được tới server Python AI (" + pythonAiBaseUrl + "). Vui lòng bật server AI trước khi chat.";
             }
             AiAdviceResponse errRes = AiAdviceResponse.systemError(
                     errorMsg,
@@ -168,46 +147,126 @@ public class AiConsultingService {
         }
     }
 
-    private void saveAiResponseToHistory(AiChatSession session, AiAdviceResponse response) {
-        if (session != null) {
-            AiChatMessage botMsg = new AiChatMessage();
-            botMsg.setSession(session);
-            botMsg.setRole(AiChatMessage.Role.BOT);
-            
-            try {
-                Map<String, Object> data = new HashMap<>();
-                data.put("content", response.getAnswer());
-                data.put("warningSigns", response.getWarningSigns());
-                data.put("recommendations", response.getRecommendations());
-                String json = objectMapper.writeValueAsString(data);
-                botMsg.setContent(json);
-            } catch (Exception e) {
-                botMsg.setContent(response.getAnswer());
-            }
+    private AiAdviceResponse callPythonRag(String question, String healthContext, String chatHistory) throws Exception {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("question", question);
+        payload.put("healthContext", healthContext);
+        payload.put("chatHistory", chatHistory);
 
-            session.getMessages().add(botMsg);
-            aiChatSessionRepository.save(session);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(payload, headers);
+        ResponseEntity<String> rawRes = restTemplate.postForEntity(
+                pythonAiBaseUrl + "/rag/ask",
+                entity,
+                String.class
+        );
+
+        Map<String, Object> data = objectMapper.readValue(rawRes.getBody(), new TypeReference<Map<String, Object>>() {});
+        AiAdviceResponse response = new AiAdviceResponse();
+        response.setAnswer(sanitizeMultilineText(asString(data.get("answer"))));
+        response.setRecommendations(sanitizeList(asStringList(data.get("recommendations"))));
+        response.setWarningSigns(sanitizeList(asStringList(data.get("warningSigns"))));
+        response.setSources(asStringList(data.get("sources")));
+        response.setSeekMedicalHelp(asBoolean(data.get("seekMedicalHelp")));
+        response.setDisclaimer(sanitizeSingleLine(asString(data.get("disclaimer"))));
+        response.setEmergency(false);
+        response.setSuccess(true);
+
+        if (!hasText(response.getAnswer())) {
+            response.setAnswer("AI chưa trả về nội dung rõ ràng. Vui lòng thử diễn đạt câu hỏi chi tiết hơn.");
         }
+        if (!hasText(response.getDisclaimer())) {
+            response.setDisclaimer("Thông tin chỉ mang tính tham khảo, không thay thế bác sĩ.");
+        }
+        return response;
     }
 
+    private String buildHistoryText(AiChatSession session) {
+        if (session == null || session.getMessages() == null || session.getMessages().isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        List<AiChatMessage> history = session.getMessages();
+        int end = history.size();
+        int start = Math.max(0, end - 6);
+        for (int i = start; i < end; i++) {
+            AiChatMessage m = history.get(i);
+            if (m.getRole() == AiChatMessage.Role.USER) {
+                sb.append("- Người dùng: ").append(m.getContent()).append("\n");
+            } else if (m.getRole() == AiChatMessage.Role.BOT) {
+                String botContent = m.getContent();
+                if (botContent != null && botContent.trim().startsWith("{")) {
+                    try {
+                        JsonNode node = objectMapper.readTree(botContent);
+                        botContent = node.path("content").asText(botContent);
+                    } catch (Exception ignored) {}
+                }
+                sb.append("- AI: ").append(botContent).append("\n");
+            }
+        }
+        return sb.toString();
+    }
+
+    private AiChatSession saveConversationExchange(User currentUser, AiChatSession session, String userQuestion, AiAdviceResponse response) {
+        if (currentUser == null) return null;
+
+        if (session == null) {
+            session = new AiChatSession();
+            session.setUser(currentUser);
+            session.setTitle(userQuestion.length() > 35 ? userQuestion.substring(0, 32) + "..." : userQuestion);
+            session = aiChatSessionRepository.save(session);
+        }
+
+        AiChatMessage userMsg = new AiChatMessage();
+        userMsg.setSession(session);
+        userMsg.setRole(AiChatMessage.Role.USER);
+        userMsg.setContent(userQuestion);
+        session.getMessages().add(userMsg);
+
+        AiChatMessage botMsg = new AiChatMessage();
+        botMsg.setSession(session);
+        botMsg.setRole(AiChatMessage.Role.BOT);
+
+        try {
+            Map<String, Object> data = new HashMap<>();
+            data.put("content", response.getAnswer());
+            data.put("warningSigns", response.getWarningSigns());
+            data.put("recommendations", response.getRecommendations());
+            data.put("sources", response.getSources());
+            String json = objectMapper.writeValueAsString(data);
+            botMsg.setContent(json);
+        } catch (Exception e) {
+            botMsg.setContent(response.getAnswer());
+        }
+
+        session.getMessages().add(botMsg);
+        return aiChatSessionRepository.save(session);
+    }
+
+    @Transactional(readOnly = true)
     public List<AiChatSession> getUserChatSessions() {
         User user = SecurityUtils.getCurrentUser();
         if (user == null) return java.util.Collections.emptyList();
         return aiChatSessionRepository.findByUserOrderByCreatedAtDesc(user);
     }
 
+    @Transactional(readOnly = true)
     public AiChatSession getSessionById(Long sessionId) {
         User user = SecurityUtils.getCurrentUser();
+        if (user == null || sessionId == null) return null;
         return aiChatSessionRepository.findById(sessionId)
-                .filter(s -> s.getUser().getId().equals(user.getId()))
+                .filter(s -> s.getUser() != null && Objects.equals(s.getUser().getId(), user.getId()))
                 .orElse(null);
     }
 
     @Transactional
     public void deleteSession(Long sessionId) {
         User user = SecurityUtils.getCurrentUser();
+        if (user == null || sessionId == null) return;
         aiChatSessionRepository.findById(sessionId)
-                .filter(s -> s.getUser().getId().equals(user.getId()))
+                .filter(s -> s.getUser() != null && Objects.equals(s.getUser().getId(), user.getId()))
                 .ifPresent(aiChatSessionRepository::delete);
     }
 
@@ -220,65 +279,97 @@ public class AiConsultingService {
     }
 
     public String callGemini(String prompt) throws Exception {
-        int maxRetries = 2; 
-        int retryDelayMs = 2000; 
-        
+        Map<String, Object> part = new HashMap<>();
+        part.put("text", prompt);
+
+        Map<String, Object> content = new HashMap<>();
+        content.put("parts", Collections.singletonList(part));
+
+        Map<String, Object> generationConfig = new HashMap<>();
+        generationConfig.put("responseMimeType", "application/json");
+        generationConfig.put("temperature", 0.3);
+
+        Map<String, Object> requestBody = new HashMap<>();
+        requestBody.put("contents", Collections.singletonList(content));
+        requestBody.put("generationConfig", generationConfig);
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        HttpEntity<Map<String, Object>> requestEntity = new HttpEntity<>(requestBody, headers);
+
+        List<String> candidateUrls = getCandidateUrls();
         Exception lastException = null;
-        
-        for (int attempt = 0; attempt <= maxRetries; attempt++) {
-            try {
-                Map<String, Object> part = new HashMap<>();
-                part.put("text", prompt);
 
-                Map<String, Object> content = new HashMap<>();
-                content.put("parts", Collections.singletonList(part));
+        for (String targetUrl : candidateUrls) {
+            String fullUrl = targetUrl.endsWith("key=") ? (targetUrl + apiKey) : (targetUrl + "?key=" + apiKey);
+            int maxRetries = 2;
 
-                Map<String, Object> requestBody = new HashMap<>();
-                requestBody.put("contents", Collections.singletonList(content));
+            for (int attempt = 0; attempt <= maxRetries; attempt++) {
+                try {
+                    ResponseEntity<String> response = restTemplate.postForEntity(fullUrl, requestEntity, String.class);
 
-                HttpHeaders headers = new HttpHeaders();
-                headers.setContentType(MediaType.APPLICATION_JSON);
-
-                HttpEntity<Map<String, Object>> requestEntity = new HttpEntity<>(requestBody, headers);
-                String fullUrl = apiUrl + apiKey;
-                ResponseEntity<String> response = restTemplate.postForEntity(fullUrl, requestEntity, String.class);
-
-                JsonNode root = objectMapper.readTree(response.getBody());
-                JsonNode candidates = root.path("candidates");
-                if (!candidates.isArray() || candidates.isEmpty()) {
-                    throw new IllegalStateException("Gemini không trả về candidate hợp lệ.");
-                }
-
-                JsonNode textNode = candidates.get(0).path("content").path("parts").get(0).path("text");
-                if (textNode.isMissingNode() || textNode.asText().trim().isEmpty()) {
-                    throw new IllegalStateException("Gemini không trả về nội dung văn bản.");
-                }
-
-                return textNode.asText();
-                
-            } catch (Exception e) {
-                lastException = e;
-                String errMsg = e.getMessage() != null ? e.getMessage().toLowerCase() : "";
-                
-                
-                if ((errMsg.contains("503") || errMsg.contains("unavailable") || errMsg.contains("high demand")) 
-                    && attempt < maxRetries) {
-                    System.out.println("Gemini API bị quá tải (503), thử lại lần " + (attempt + 2) + "...");
-                    try {
-                        Thread.sleep(retryDelayMs * (attempt + 1)); 
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
+                    JsonNode root = objectMapper.readTree(response.getBody());
+                    JsonNode candidates = root.path("candidates");
+                    if (!candidates.isArray() || candidates.isEmpty()) {
+                        throw new IllegalStateException("Gemini không trả về candidate hợp lệ.");
                     }
-                    continue; 
+
+                    JsonNode textNode = candidates.get(0).path("content").path("parts").get(0).path("text");
+                    if (textNode.isMissingNode() || textNode.asText().trim().isEmpty()) {
+                        throw new IllegalStateException("Gemini không trả về nội dung văn bản.");
+                    }
+
+                    return textNode.asText();
+
+                } catch (Exception e) {
+                    lastException = e;
+                    String errMsg = e.getMessage() != null ? e.getMessage().toLowerCase(Locale.ROOT) : "";
+
+                    if (errMsg.contains("503") || errMsg.contains("429") || errMsg.contains("unavailable")
+                            || errMsg.contains("high demand") || errMsg.contains("resource_exhausted")) {
+                        System.out.println("Gemini API tại [" + targetUrl + "] quá tải, đang xử lý retry/fallback...");
+                        if (attempt < maxRetries) {
+                            try {
+                                Thread.sleep(1500L * (attempt + 1));
+                            } catch (InterruptedException ie) {
+                                Thread.currentThread().interrupt();
+                            }
+                            continue;
+                        }
+                        break;
+                    }
+
+                    if (errMsg.contains("404") || errMsg.contains("not found") || errMsg.contains("not supported")) {
+                        System.out.println("Gemini model tại [" + targetUrl + "] không khả dụng (404). Chuyển sang model dự phòng...");
+                        break;
+                    }
+
+                    throw e;
                 }
-                
-                
-                throw e;
             }
         }
-        
-        
+
         throw lastException != null ? lastException : new Exception("Không thể kết nối tới Gemini API");
+    }
+
+    private List<String> getCandidateUrls() {
+        List<String> urls = new ArrayList<>();
+        if (apiUrl != null && !apiUrl.isBlank()) {
+            urls.add(apiUrl.trim());
+        }
+
+        String baseUrl = "https://generativelanguage.googleapis.com/v1beta/models/";
+        String suffix = ":generateContent?key=";
+        List<String> fallbackModels = List.of("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash");
+
+        for (String m : fallbackModels) {
+            String candidate = baseUrl + m + suffix;
+            if (!urls.contains(candidate)) {
+                urls.add(candidate);
+            }
+        }
+        return urls;
     }
 
     private HealthProfile resolveProfile(Long requestedProfileId) {
@@ -310,10 +401,7 @@ public class AiConsultingService {
             return ProfileAccess.AccessLevel.EDITOR;
         }
 
-        boolean hasSharedAccess = profileAccessService.getAccessListByProfileId(profile.getId()).stream()
-                .anyMatch(access -> access.getUser() != null && Objects.equals(access.getUser().getId(), currentUser.getId()));
-
-        return hasSharedAccess ? ProfileAccess.AccessLevel.VIEWER : ProfileAccess.AccessLevel.VIEWER;
+        return ProfileAccess.AccessLevel.VIEWER;
     }
 
     private String buildHealthContext(HealthProfile profile, ProfileAccess.AccessLevel accessLevel) {
@@ -328,6 +416,7 @@ public class AiConsultingService {
         sb.append("- Nhóm máu: ").append(safe(profile.getBloodType())).append("\n");
         sb.append("- Bệnh lý nền: ").append(safe(profile.getChronicConditions())).append("\n");
 
+        appendAllergyContext(sb, profile);
         appendBodyMetrics(sb, profile.getId());
         appendMedicationContext(sb, profile.getId());
         appendAppointmentContext(sb, profile);
@@ -338,9 +427,30 @@ public class AiConsultingService {
         sb.append("- Chỉ tham khảo, không thay thế bác sĩ.\n");
         sb.append("- Không chẩn đoán xác định bệnh.\n");
         sb.append("- Không kê đơn hoặc đưa liều thuốc mới ngoài dữ liệu hiện có.\n");
+        sb.append("- Tuyệt đối lưu ý tiền sử dị ứng và bệnh lý nền của hồ sơ khi tư vấn ăn uống, sinh hoạt hoặc thuốc.\n");
         sb.append("- Nếu dữ liệu hồ sơ chưa đủ, phải nói rõ là chưa đủ dữ liệu.\n");
 
         return sb.toString();
+    }
+
+    private void appendAllergyContext(StringBuilder sb, HealthProfile profile) {
+        sb.append("\n[Tiền sử Dị ứng]\n");
+        List<Allergy> allergies = profile.getAllergies();
+        if (allergies == null || allergies.isEmpty()) {
+            sb.append("- Chưa ghi nhận dị ứng.\n");
+            return;
+        }
+        for (Allergy allergy : allergies) {
+            if (allergy == null || !hasText(allergy.getAllergenName())) continue;
+            sb.append("- Dị nguyên: ").append(allergy.getAllergenName().trim());
+            if (allergy.getSeverity() != null) {
+                sb.append(" (Mức độ: ").append(allergy.getSeverity().name()).append(")");
+            }
+            if (hasText(allergy.getReaction())) {
+                sb.append(" - Phản ứng: ").append(allergy.getReaction().trim());
+            }
+            sb.append(".\n");
+        }
     }
 
     private void appendBodyMetrics(StringBuilder sb, Long profileId) {
@@ -356,8 +466,8 @@ public class AiConsultingService {
                 .append(", cân nặng ").append(formatNumber(latest.getWeightInKg(), " kg"))
                 .append(", BMI ").append(formatDecimal(latest.getBmi()))
                 .append(", huyết áp ").append(formatBloodPressure(latest.getSystolicBp(), latest.getDiastolicBp()))
-                .append(", cholesterol ").append(formatInt(latest.getCholesterol()))
-                .append(", glucose ").append(formatInt(latest.getGlucose()))
+                .append(", cholesterol (mức 1-3): ").append(formatInt(latest.getCholesterol()))
+                .append(", glucose (mức 1-3): ").append(formatInt(latest.getGlucose()))
                 .append(", hút thuốc ").append(formatBoolean(latest.getSmoking()))
                 .append(", rượu bia ").append(formatBoolean(latest.getAlcohol()))
                 .append(", vận động ").append(formatBoolean(latest.getPhysicalActivity()))
@@ -386,7 +496,7 @@ public class AiConsultingService {
                 for (BodyMetric metric : recent) {
                     items.add(String.format(Locale.US,
                             "%s | cân nặng: %s kg | BMI: %s | HA: %s",
-                            metric.getLogDate() != null ? metric.getLogDate() : "Không rõ ngày",
+                            metric.getLogDate() != null ? metric.getLogDate().toLocalDate() : "Không rõ ngày",
                             metric.getWeightInKg() != null ? metric.getWeightInKg() : "?",
                             formatDecimal(metric.getBmi()),
                             formatBloodPressure(metric.getSystolicBp(), metric.getDiastolicBp())
@@ -408,7 +518,7 @@ public class AiConsultingService {
         List<MedicationCourse> activeCourses = courses.stream()
                 .filter(Objects::nonNull)
                 .filter(course -> course.getStatus() == MedicationCourse.CourseStatus.ACTIVE)
-                .limit(5)
+                .limit(8)
                 .collect(Collectors.toList());
 
         if (activeCourses.isEmpty()) {
@@ -418,10 +528,8 @@ public class AiConsultingService {
 
         for (MedicationCourse course : activeCourses) {
             Medicine medicine = course.getMedicine();
-            String medicineName = medicine != null && hasText(medicine.getName())
-                    ? medicine.getName()
-                    : "Thuốc chưa rõ tên";
-            String unit = medicine != null && hasText(medicine.getUnit()) ? medicine.getUnit() : null;
+            String medicineName = course.getMedicineName();
+            String unit = course.getUnit();
             String description = medicine != null && hasText(medicine.getDescription()) ? medicine.getDescription() : null;
 
             sb.append("- ").append(medicineName);
@@ -433,8 +541,10 @@ public class AiConsultingService {
             sb.append(", thời điểm: ").append(safe(course.getTiming()));
             sb.append(", từ ").append(course.getStartDate() != null ? course.getStartDate() : "không rõ");
             sb.append(" đến ").append(course.getEndDate() != null ? course.getEndDate() : "không rõ");
-            if (description != null) {
-                sb.append(", công dụng: ").append(description);
+            if (hasText(course.getNotes())) {
+                sb.append(", ghi chú: ").append(course.getNotes().trim());
+            } else if (description != null) {
+                sb.append(", mô tả: ").append(description);
             }
             sb.append(".\n");
         }
@@ -449,8 +559,8 @@ public class AiConsultingService {
         }
 
         Appointment latest = appointments.get(0);
-        sb.append("- Lần khám gần nhất: ngày ")
-                .append(latest.getAppointmentDate() != null ? latest.getAppointmentDate() : "không rõ")
+        sb.append("- Lần khám gần nhất: ")
+                .append(latest.getAppointmentDate() != null ? latest.getAppointmentDate().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")) : "không rõ")
                 .append(", bác sĩ: ").append(safe(latest.getDoctorName()))
                 .append(", nơi khám: ").append(safe(latest.getLocation()))
                 .append(", lý do: ").append(safe(latest.getReason()))
@@ -485,67 +595,56 @@ public class AiConsultingService {
 
         int count = 0;
         for (com.healthrecord.healthrecord.entity.Document doc : docs) {
-            if (doc.getExtractionStatus() == com.healthrecord.healthrecord.entity.Document.ExtractionStatus.COMPLETED
-                    && hasText(doc.getSummary())) {
+            if (doc.getExtractionStatus() == com.healthrecord.healthrecord.entity.Document.ExtractionStatus.COMPLETED) {
                 sb.append("- ").append(doc.getDocumentName())
-                        .append(" [").append(doc.getDocumentType() != null ? doc.getDocumentType() : "Khác").append("]: ")
-                        .append(doc.getSummary().trim()).append("\n");
+                        .append(" [").append(doc.getDocumentType() != null ? doc.getDocumentType() : "Khác").append("]: ");
+                if (hasText(doc.getSummary())) {
+                    sb.append(doc.getSummary().trim());
+                }
+
+                // Bổ sung các chỉ số xét nghiệm chi tiết từ extractedJson nếu có
+                if (hasText(doc.getExtractedJson())) {
+                    try {
+                        JsonNode root = objectMapper.readTree(doc.getExtractedJson());
+                        JsonNode metrics = root.path("metrics");
+                        List<String> labDetails = new ArrayList<>();
+                        if (metrics.hasNonNull("glucoseValue")) {
+                            labDetails.add("Glucose: " + metrics.get("glucoseValue").asText());
+                        }
+                        if (metrics.hasNonNull("cholesterolValue")) {
+                            labDetails.add("Cholesterol: " + metrics.get("cholesterolValue").asText());
+                        }
+                        JsonNode otherLabs = metrics.path("otherLabResults");
+                        if (otherLabs.isArray()) {
+                            int labLimit = 0;
+                            for (JsonNode lab : otherLabs) {
+                                String name = lab.path("name").asText("");
+                                String val = lab.path("value").asText("");
+                                String unit = lab.path("unit").asText("");
+                                String status = lab.path("status").asText("");
+                                if (!name.isBlank() && !val.isBlank()) {
+                                    labDetails.add(name + ": " + val + (unit.isBlank() ? "" : " " + unit)
+                                            + (status.isBlank() ? "" : " (" + status + ")"));
+                                    labLimit++;
+                                    if (labLimit >= 6) break;
+                                }
+                            }
+                        }
+                        if (!labDetails.isEmpty()) {
+                            sb.append(" | Chi tiết xét nghiệm: ").append(String.join(", ", labDetails));
+                        }
+                    } catch (Exception ignored) {}
+                }
+
+                sb.append("\n");
                 count++;
                 if (count >= 3) break;
             }
         }
 
         if (count == 0) {
-            sb.append("- Có ").append(docs.size()).append(" tài liệu y tế lưu trữ nhưng chưa trích xuất tóm tắt.\n");
+            sb.append("- Có ").append(docs.size()).append(" tài liệu y tế lưu trữ nhưng chưa trích xuất dữ liệu.\n");
         }
-    }
-
-    private String buildPrompt(String userQuestion, String healthContext, ProfileAccess.AccessLevel accessLevel, AiChatSession session) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("Bạn là trợ lý tư vấn sức khỏe AI cho ứng dụng quản lý hồ sơ y tế.\n")
-          .append("Trả lời bằng tiếng Việt, ngắn gọn, rõ ràng, thực tế.\n")
-          .append("Không được trả HTML, không markdown, không code block.\n")
-          .append("Không chẩn đoán xác định. Không kê đơn mới. Không tự suy diễn dữ liệu thiếu.\n")
-          .append("Nếu có dấu hiệu cần khám, phải nói rõ khi nào nên đi khám.\n")
-          .append("Mức quyền của người hỏi với hồ sơ này là: ").append(accessLevel.name()).append("\n\n")
-          .append("THÔNG TIN HỒ SƠ:\n")
-          .append(healthContext).append("\n");
-
-        if (session != null && session.getMessages() != null && session.getMessages().size() > 1) {
-            sb.append("\n[LỊCH SỬ HỘI THOẠI TRONG PHIÊN NÀY]:\n");
-            List<AiChatMessage> history = session.getMessages();
-            int end = history.size() - 1; // Tin nhắn hiện tại ở cuối danh sách
-            int start = Math.max(0, end - 6);
-            for (int i = start; i < end; i++) {
-                AiChatMessage m = history.get(i);
-                if (m.getRole() == AiChatMessage.Role.USER) {
-                    sb.append("- Người dùng: ").append(m.getContent()).append("\n");
-                } else if (m.getRole() == AiChatMessage.Role.BOT) {
-                    String botContent = m.getContent();
-                    if (botContent != null && botContent.trim().startsWith("{")) {
-                        try {
-                            JsonNode node = objectMapper.readTree(botContent);
-                            botContent = node.path("content").asText(botContent);
-                        } catch (Exception ignored) {}
-                    }
-                    sb.append("- AI: ").append(botContent).append("\n");
-                }
-            }
-        }
-
-        sb.append("\nCÂU HỎI HIỆN TẠI CỦA NGƯỜI DÙNG:\n")
-          .append(userQuestion).append("\n\n")
-          .append("Hãy trả kết quả DUY NHẤT dưới dạng JSON hợp lệ với schema sau:\n")
-          .append("{\n")
-          .append("  \"answer\": \"...\",\n")
-          .append("  \"recommendations\": [\"...\", \"...\"],\n")
-          .append("  \"warningSigns\": [\"...\"],\n")
-          .append("  \"seekMedicalHelp\": true,\n")
-          .append("  \"disclaimer\": \"...\"\n")
-          .append("}\n")
-          .append("Nếu không đủ dữ liệu, vẫn phải trả JSON đúng schema và nói rõ dữ liệu nào còn thiếu.");
-
-        return sb.toString();
     }
 
     private EmergencyCheck evaluateEmergency(String question) {
@@ -564,43 +663,6 @@ public class AiConsultingService {
             }
         }
         return new EmergencyCheck(false, null);
-    }
-
-    private AiAdviceResponse parseAiResponse(String rawText) {
-        String cleaned = cleanupModelText(rawText);
-        try {
-            Map<String, Object> data = objectMapper.readValue(cleaned, new TypeReference<Map<String, Object>>() {});
-            AiAdviceResponse response = new AiAdviceResponse();
-            response.setAnswer(sanitizeText(asString(data.get("answer"))));
-            response.setRecommendations(sanitizeList(asStringList(data.get("recommendations"))));
-            response.setWarningSigns(sanitizeList(asStringList(data.get("warningSigns"))));
-            response.setSeekMedicalHelp(asBoolean(data.get("seekMedicalHelp")));
-            response.setDisclaimer(sanitizeText(asString(data.get("disclaimer"))));
-            response.setEmergency(false);
-            response.setSuccess(true);
-
-            if (!hasText(response.getAnswer())) {
-                response.setAnswer("AI chưa trả về nội dung rõ ràng. Vui lòng thử diễn đạt câu hỏi chi tiết hơn.");
-            }
-            if (!hasText(response.getDisclaimer())) {
-                response.setDisclaimer("Thông tin chỉ mang tính tham khảo, không thay thế bác sĩ.");
-            }
-            return response;
-        } catch (Exception ex) {
-            AiAdviceResponse fallback = new AiAdviceResponse();
-            fallback.setSuccess(true);
-            fallback.setEmergency(false);
-            fallback.setAnswer(sanitizeText(cleaned));
-            fallback.setRecommendations(Collections.emptyList());
-            fallback.setWarningSigns(Collections.emptyList());
-            fallback.setSeekMedicalHelp(false);
-            fallback.setDisclaimer("Thông tin chỉ mang tính tham khảo, không thay thế bác sĩ.");
-            return fallback;
-        }
-    }
-
-    private String cleanupModelText(String text) {
-        return MedicalDocumentExtractionService.cleanupModelText(text);
     }
 
     private String safe(String value) {
@@ -673,13 +735,31 @@ public class AiConsultingService {
         return false;
     }
 
-    private String sanitizeText(String input) {
+    /**
+     * Làm sạch văn bản nhưng giữ nguyên ký tự xuống dòng (\n) để trình bày đẹp
+     */
+    private String sanitizeMultilineText(String input) {
         if (input == null) {
             return "";
         }
         return input
-                .replaceAll("[\u0000-\u001F]", " ")
-                .replaceAll("\s+", " ")
+                .replace("\r\n", "\n")
+                .replace('\r', '\n')
+                .replaceAll("[\\x00-\\x09\\x0B\\x0C\\x0E-\\x1F]", " ")
+                .replaceAll("[ \\t]+", " ")
+                .replaceAll("\\n{3,}", "\n\n")
+                .trim();
+    }
+
+    private String sanitizeSingleLine(String input) {
+        if (input == null) {
+            return "";
+        }
+        return input
+                .replaceAll("[\\u0000-\\u001F]", " ")
+                .replaceAll("\\*\\*", "")
+                .replaceAll("^\\s*[\\*\\-•]+\\s+", "")
+                .replaceAll("\\s+", " ")
                 .trim();
     }
 
@@ -689,7 +769,7 @@ public class AiConsultingService {
         }
         return input.stream()
                 .filter(Objects::nonNull)
-                .map(this::sanitizeText)
+                .map(this::sanitizeSingleLine)
                 .filter(this::hasText)
                 .limit(6)
                 .collect(Collectors.toList());
@@ -723,6 +803,7 @@ public class AiConsultingService {
         private String disclaimer;
         private List<String> recommendations = new ArrayList<>();
         private List<String> warningSigns = new ArrayList<>();
+        private List<String> sources = new ArrayList<>();
 
         @com.fasterxml.jackson.annotation.JsonProperty("sessionId")
         private Long sessionId;
@@ -772,90 +853,34 @@ public class AiConsultingService {
             return response;
         }
 
-        public boolean isSuccess() {
-            return success;
-        }
+        public boolean isSuccess() { return success; }
+        public void setSuccess(boolean success) { this.success = success; }
 
-        public void setSuccess(boolean success) {
-            this.success = success;
-        }
+        public boolean isEmergency() { return emergency; }
+        public void setEmergency(boolean emergency) { this.emergency = emergency; }
 
-        public boolean isEmergency() {
-            return emergency;
-        }
+        public boolean isSeekMedicalHelp() { return seekMedicalHelp; }
+        public void setSeekMedicalHelp(boolean seekMedicalHelp) { this.seekMedicalHelp = seekMedicalHelp; }
 
-        public void setEmergency(boolean emergency) {
-            this.emergency = emergency;
-        }
+        public Long getProfileId() { return profileId; }
+        public void setProfileId(Long profileId) { this.profileId = profileId; }
 
-        public boolean isSeekMedicalHelp() {
-            return seekMedicalHelp;
-        }
+        public String getAccessLevel() { return accessLevel; }
+        public void setAccessLevel(String accessLevel) { this.accessLevel = accessLevel; }
 
-        public void setSeekMedicalHelp(boolean seekMedicalHelp) {
-            this.seekMedicalHelp = seekMedicalHelp;
-        }
+        public String getAnswer() { return answer; }
+        public void setAnswer(String answer) { this.answer = answer; }
 
-        public Long getProfileId() {
-            return profileId;
-        }
+        public String getDisclaimer() { return disclaimer; }
+        public void setDisclaimer(String disclaimer) { this.disclaimer = disclaimer; }
 
-        public void setProfileId(Long profileId) {
-            this.profileId = profileId;
-        }
+        public List<String> getRecommendations() { return recommendations; }
+        public void setRecommendations(List<String> recommendations) { this.recommendations = recommendations; }
 
-        public String getAccessLevel() {
-            return accessLevel;
-        }
+        public List<String> getWarningSigns() { return warningSigns; }
+        public void setWarningSigns(List<String> warningSigns) { this.warningSigns = warningSigns; }
 
-        public void setAccessLevel(String accessLevel) {
-            this.accessLevel = accessLevel;
-        }
-
-        public String getAnswer() {
-            return answer;
-        }
-
-        public void setAnswer(String answer) {
-            this.answer = answer;
-        }
-
-        public String getDisclaimer() {
-            return disclaimer;
-        }
-
-        public void setDisclaimer(String disclaimer) {
-            this.disclaimer = disclaimer;
-        }
-
-        public List<String> getRecommendations() {
-            return recommendations;
-        }
-
-        public void setRecommendations(List<String> recommendations) {
-            this.recommendations = recommendations != null ? recommendations : new ArrayList<>();
-        }
-
-        public List<String> getWarningSigns() {
-            return warningSigns;
-        }
-
-        public void setWarningSigns(List<String> warningSigns) {
-            this.warningSigns = warningSigns != null ? warningSigns : new ArrayList<>();
-        }
-
-        public Map<String, Object> toLegacyMap() {
-            Map<String, Object> map = new LinkedHashMap<>();
-            map.put("success", success);
-            map.put("emergency", emergency);
-            map.put("seekMedicalHelp", seekMedicalHelp);
-            map.put("profileId", profileId);
-            map.put("accessLevel", accessLevel);
-            map.put("answer", answer);
-            map.put("disclaimer", disclaimer);
-            map.put("recommendations", recommendations);
-            map.put("warningSigns", warningSigns);
-            return map;
-        }
+        public List<String> getSources() { return sources; }
+        public void setSources(List<String> sources) { this.sources = sources; }
     }
 }

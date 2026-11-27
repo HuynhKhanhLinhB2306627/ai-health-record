@@ -1,5 +1,7 @@
 package com.healthrecord.healthrecord.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.healthrecord.healthrecord.entity.BodyMetric;
 import com.healthrecord.healthrecord.entity.HealthProfile;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,7 +19,6 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,7 @@ import java.util.Map;
 public class AiPredictionService {
 
     private final RestTemplate restTemplate;
+    private final ObjectMapper objectMapper;
 
     @Value("${ai.python.url:http://localhost:5000}")
     private String pythonAiBaseUrl;
@@ -37,8 +39,9 @@ public class AiPredictionService {
     private AiConsultingService aiConsultingService;
 
     @Autowired
-    public AiPredictionService(RestTemplate restTemplate) {
+    public AiPredictionService(RestTemplate restTemplate, ObjectMapper objectMapper) {
         this.restTemplate = restTemplate;
+        this.objectMapper = objectMapper;
     }
 
     public String predictHeartRisk(BodyMetric metric) {
@@ -175,10 +178,49 @@ public class AiPredictionService {
                     requestData.getOrDefault("active", "1"), prob);
                     
             String aiAdvice = aiConsultingService.callGemini(prompt);
-            for (String line : aiAdvice.split("\n")) {
-                line = line.trim().replaceAll("^[-*•0-9.]\\s*", "");
-                if (!line.isEmpty()) {
-                    recs.add(line);
+            if (aiAdvice != null && !aiAdvice.trim().isEmpty()) {
+                aiAdvice = aiAdvice.trim();
+                if (aiAdvice.startsWith("```")) {
+                    aiAdvice = aiAdvice.replaceAll("^```[a-zA-Z]*\\s*", "").replaceAll("```\\s*$", "").trim();
+                }
+
+                try {
+                    JsonNode node = objectMapper.readTree(aiAdvice);
+                    if (node.isArray()) {
+                        for (JsonNode item : node) {
+                            String text = item.asText().trim();
+                            if (!text.isEmpty()) {
+                                recs.add(text);
+                            }
+                        }
+                    } else if (node.isObject()) {
+                        JsonNode arr = node.has("recommendations") ? node.get("recommendations") 
+                                     : (node.has("advice") ? node.get("advice") : null);
+                        if (arr != null && arr.isArray()) {
+                            for (JsonNode item : arr) {
+                                String text = item.asText().trim();
+                                if (!text.isEmpty()) {
+                                    recs.add(text);
+                                }
+                            }
+                        }
+                    }
+                } catch (Exception parseEx) {
+                    // Not a valid JSON structure, fallback to line cleaning below
+                }
+
+                // If not parsed from JSON or JSON was plain lines, clean line-by-line
+                if (recs.isEmpty()) {
+                    for (String line : aiAdvice.split("\n")) {
+                        line = line.trim()
+                                .replaceAll("^[\\[\\]\"',]+", "")
+                                .replaceAll("[\\[\\]\"',]+$", "")
+                                .replaceAll("^[-*•0-9.]\\s*", "")
+                                .trim();
+                        if (!line.isEmpty() && !line.equals("[") && !line.equals("]")) {
+                            recs.add(line);
+                        }
+                    }
                 }
             }
         } catch (Exception e) {
@@ -188,7 +230,7 @@ public class AiPredictionService {
         // Fallback if Gemini fails or returns empty
         if (recs.isEmpty()) {
             if (prob >= 75.0) {
-                recs.add("[!!!] CẦN KHÁM NGAY: Đi khám tim mạch hoặc cấp cứu nếu có triệu chứng đau ngực, khó thở.");
+                recs.add("CẦN KHÁM NGAY: Đi khám tim mạch hoặc cấp cứu nếu có triệu chứng đau ngực, khó thở.");
             } else if (prob >= 50.0) {
                 recs.add("Nên đi khám tim mạch hoặc nội tổng quát sớm để được đánh giá trực tiếp.");
             } else if (prob >= 25.0) {

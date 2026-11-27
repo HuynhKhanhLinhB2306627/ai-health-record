@@ -46,7 +46,7 @@ public class EmailService {
                 "<p><strong>Giờ uống:</strong> <span style='color: #d9534f; font-weight: bold;'>" + time + "</span></p>" +
                 "</div>" +
                 "<p>Vui lòng uống thuốc đúng giờ để đảm bảo hiệu quả điều trị.</p>" +
-                "<p>Trân trọng,<br>Gemini Health Record</p>" +
+                "<p>Trân trọng,<br>Hệ thống Sổ tay Sức khỏe</p>" +
                 "</div>" +
                 "<div style='background-color: #f1f1f1; padding: 10px; text-align: center; font-size: 12px; color: #777;'>" +
                 "Đây là email tự động, vui lòng không trả lời email này." +

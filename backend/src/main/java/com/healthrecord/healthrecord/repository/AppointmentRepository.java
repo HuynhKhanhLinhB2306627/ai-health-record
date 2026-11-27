@@ -23,6 +23,9 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     long countByHealthProfile(HealthProfile healthProfile);
 
     
+    @Query("SELECT a FROM Appointment a WHERE a.appointmentDate BETWEEN :start AND :end AND (a.isNotified IS NULL OR a.isNotified = false) ORDER BY a.appointmentDate ASC")
+    List<Appointment> findUpcomingAppointmentsForNotification(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
     @Query("SELECT FUNCTION('TO_CHAR', a.appointmentDate, 'YYYY-MM'), COUNT(a) " +
             "FROM Appointment a WHERE a.healthProfile = :profile " +
             "GROUP BY FUNCTION('TO_CHAR', a.appointmentDate, 'YYYY-MM') " +

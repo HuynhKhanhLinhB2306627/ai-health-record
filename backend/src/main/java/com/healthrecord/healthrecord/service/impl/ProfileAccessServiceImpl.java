@@ -41,16 +41,8 @@ public class ProfileAccessServiceImpl implements ProfileAccessService {
         
         return access.isPresent() && access.get().getAccessLevel() == ProfileAccess.AccessLevel.EDITOR;
     }
-
-    @Autowired
-    private com.healthrecord.healthrecord.repository.NotificationRepository notificationRepository;
-
     @Autowired
     private NotificationService notificationService;
-
-    @Autowired
-    private org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate;
-
     @Override
     @Transactional
     public void shareProfile(Long profileId, String emailToShare, String relationship, ProfileAccess.AccessLevel level) {

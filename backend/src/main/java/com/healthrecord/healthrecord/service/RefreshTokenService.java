@@ -28,32 +28,22 @@ public class RefreshTokenService {
         return refreshTokenRepository.findByToken(token);
     }
 
-    
-
-
-
-    @Transactional
+@Transactional
     public RefreshToken createRefreshToken(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found with id: " + userId));
 
-        
-        RefreshToken refreshToken = refreshTokenRepository.findByUser(user)
+RefreshToken refreshToken = refreshTokenRepository.findByUser(user)
                 .orElse(new RefreshToken());
 
-        
-        refreshToken.setUser(user);
+refreshToken.setUser(user);
         refreshToken.setExpiryDate(Instant.now().plusMillis(refreshTokenDurationMs));
         refreshToken.setToken(UUID.randomUUID().toString());
 
-        
-        return refreshTokenRepository.save(refreshToken);
+return refreshTokenRepository.save(refreshToken);
     }
 
-    
-
-
-    public RefreshToken verifyExpiration(RefreshToken token) {
+public RefreshToken verifyExpiration(RefreshToken token) {
         if (token.getExpiryDate().isBefore(Instant.now())) {
             refreshTokenRepository.delete(token);
             throw new RuntimeException("Refresh token đã hết hạn. Vui lòng đăng nhập lại.");
@@ -61,36 +51,26 @@ public class RefreshTokenService {
         return token;
     }
 
-    
-
-
-    @Transactional
+@Transactional
     public RefreshToken rotateRefreshToken(String oldToken) {
         return refreshTokenRepository.findByToken(oldToken)
                 .map(this::verifyExpiration)
                 .map(token -> {
                     User user = token.getUser();
-                    
-                    
-                    return createRefreshToken(user.getId());
+
+return createRefreshToken(user.getId());
                 })
                 .orElseThrow(() -> new RuntimeException("Refresh token không hợp lệ hoặc không tồn tại"));
     }
 
-    
-
-
-    @Transactional
+@Transactional
     public void deleteByUserId(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
         refreshTokenRepository.deleteByUser(user);
     }
 
-    
-
-
-    @Transactional
+@Transactional
     public void deleteByToken(String token) {
         refreshTokenRepository.findByToken(token).ifPresent(refreshTokenRepository::delete);
     }

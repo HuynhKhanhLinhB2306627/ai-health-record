@@ -85,8 +85,12 @@ public class InsuranceCardServiceImpl implements InsuranceCardService {
             card.setHealthProfile(profile);
         }
 
-        card.setCardNumber(dto.getCardNumber());
-        card.setRegistrationPlace(dto.getRegistrationPlace());
+        if (dto.getIssueDate() != null && dto.getExpiryDate() != null && dto.getExpiryDate().isBefore(dto.getIssueDate())) {
+            throw new IllegalArgumentException("Ngày hết hạn không được trước ngày cấp");
+        }
+
+        card.setCardNumber(dto.getCardNumber() != null ? dto.getCardNumber().trim().toUpperCase() : null);
+        card.setRegistrationPlace(dto.getRegistrationPlace() != null ? dto.getRegistrationPlace().trim() : null);
         card.setIssueDate(dto.getIssueDate());
         card.setExpiryDate(dto.getExpiryDate());
 
