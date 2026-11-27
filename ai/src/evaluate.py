@@ -42,10 +42,9 @@ def evaluate(model, loader, criterion, device):
     return metrics, all_probs, all_labels
 
 def tune_threshold(all_probs, all_labels):
-    # Tìm ngưỡng threshold phù hợp
     y_dev_proba = all_probs[:, 1]
     thresholds = np.arange(0.30, 0.61, 0.01)
-    best_threshold = 0.5
+    best_threshold = 0.39
     best_f1 = -1
 
     for threshold in thresholds:
@@ -56,15 +55,12 @@ def tune_threshold(all_probs, all_labels):
             best_f1 = f1
             best_threshold = threshold
 
-    # Trong y tế ưu tiên recall để hạn chế bỏ sót bệnh nhân
-    # Cố định chọn 0.39 theo kinh nghiệm để tăng độ bao phủ
-    return 0.39
+    return round(float(best_threshold), 2)
 
 def plot_training_history(train_losses, val_losses, val_f1s):
     epochs = range(1, len(train_losses) + 1)
     plt.figure(figsize=(12, 5))
     
-    # Biểu đồ Loss
     plt.subplot(1, 2, 1)
     plt.plot(epochs, train_losses, 'b-', label='Train Loss')
     plt.plot(epochs, val_losses, 'r-', label='Validation Loss')
@@ -74,7 +70,6 @@ def plot_training_history(train_losses, val_losses, val_f1s):
     plt.legend()
     plt.grid(True)
     
-    # Biểu đồ F1 Score
     plt.subplot(1, 2, 2)
     plt.plot(epochs, val_f1s, 'g-', label='Validation F1')
     plt.title('Đồ thị F1-Score qua các Epochs')
@@ -91,7 +86,6 @@ def plot_confusion_matrix_and_roc(all_labels, all_probs, threshold):
     predictions = (all_probs[:, 1] >= threshold).astype(int)
     cm = confusion_matrix(all_labels, predictions)
     
-    # Ma trận nhầm lẫn
     plt.figure(figsize=(6, 5))
     sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', 
                 xticklabels=['Khỏe mạnh', 'Có bệnh'], 
@@ -102,7 +96,6 @@ def plot_confusion_matrix_and_roc(all_labels, all_probs, threshold):
     plt.savefig(os.path.join(REPORTS_DIR, 'confusion_matrix.png'), dpi=300)
     plt.close()
     
-    # Đường cong ROC
     fpr, tpr, _ = roc_curve(all_labels, all_probs[:, 1])
     auc = roc_auc_score(all_labels, all_probs[:, 1])
     

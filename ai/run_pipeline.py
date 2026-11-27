@@ -10,7 +10,6 @@ def main():
         print(f"Lỗi: Không tìm thấy {DATASET_PATH}")
         return
 
-    # Khởi tạo thiết bị
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Sử dụng thiết bị: {device}")
 

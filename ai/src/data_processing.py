@@ -8,7 +8,6 @@ from src.config import SEED, BATCH_SIZE, NUM_WORKERS, FEATURE_COLUMNS, TARGET_CO
 def load_and_clean_data(csv_path):
     df = pd.read_csv(csv_path, sep=";")
     
-    # Lọc các dữ liệu bất thường (outliers) dựa trên y khoa
     df_clean = df[
         (df["ap_hi"] >= 70) & (df["ap_hi"] <= 250) &
         (df["ap_lo"] >= 40) & (df["ap_lo"] <= 200) &
@@ -17,13 +16,11 @@ def load_and_clean_data(csv_path):
         (df["weight"] >= 30) & (df["weight"] <= 200)
     ].copy()
     
-    # Đổi tuổi từ ngày sang năm
     df_clean['age'] = round(df_clean['age'] / 365)
     
     X = df_clean[FEATURE_COLUMNS].apply(pd.to_numeric, errors="coerce")
     y = pd.to_numeric(df_clean[TARGET_COLUMN], errors="coerce")
     
-    # Xử lý missing values bằng trung vị
     imputation_medians = X.median().to_dict()
     imputation_medians_float = {k: float(v) for k, v in imputation_medians.items()}
     X = X.fillna(X.median())
@@ -38,7 +35,6 @@ def prepare_dataloaders(X, y):
     rng = np.random.default_rng(SEED)
     rng.shuffle(indices)
     
-    # Tỉ lệ 70% train, 15% val, 15% test
     train_end = int(0.70 * len(indices))
     val_end = int(0.85 * len(indices))
     

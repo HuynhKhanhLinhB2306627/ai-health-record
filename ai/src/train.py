@@ -1,4 +1,3 @@
-import time
 import torch
 import torch.nn as nn
 import json
@@ -31,7 +30,6 @@ def run_training_pipeline(model, train_loader, val_loader, test_loader, scaler, 
     best_epoch = 0
     epochs_without_improvement = 0
 
-    # Lưu lại lịch sử để vẽ đồ thị
     history_train_loss = []
     history_val_loss = []
     history_val_f1 = []
@@ -72,7 +70,6 @@ def run_training_pipeline(model, train_loader, val_loader, test_loader, scaler, 
     plot_training_history(history_train_loss, history_val_loss, history_val_f1)
     plot_confusion_matrix_and_roc(test_labels, test_probs, best_threshold)
 
-    # Lưu trọng số và cấu hình để dùng cho API
     torch.save(model.state_dict(), MODEL_PATH)
     joblib.dump(scaler, SCALER_PATH)
 

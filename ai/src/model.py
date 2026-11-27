@@ -49,14 +49,9 @@ class QuantumGatedCardioModel(nn.Module):
 
     def forward(self, x):
         x = self.feature_extractor(x)
-        
-        # Đưa qua mạng lượng tử
         q_input = self.squeeze(x) * np.pi
         q_output = self.quantum(q_input.to(device="cpu", dtype=torch.float32))
         q_output = q_output.to(device=x.device, dtype=x.dtype)
-        
-        # Áp dụng Attention gate
         gate = self.excite(q_output)
         x = x * gate
-        
         return self.classifier(x)
