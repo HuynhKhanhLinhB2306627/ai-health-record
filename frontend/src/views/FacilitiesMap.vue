@@ -161,7 +161,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, onMounted, onUnmounted, nextTick } from 'vue';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { toast } from '@/utils/toast';
@@ -176,18 +176,32 @@ const selectedFacilityId = ref(null);
 let map = null;
 let userMarker = null;
 let facilityMarkers = [];
+let resizeObserver = null;
+let invalidateTimers = [];
 
 // Tọa độ mặc định: Trung tâm Cần Thơ
 const DEFAULT_LAT = 10.037;
 const DEFAULT_LNG = 105.788;
 const userLocation = ref({ lat: DEFAULT_LAT, lng: DEFAULT_LNG });
 
-onMounted(() => {
+const refreshMapLayout = () => {
+  if (!map) return;
+  map.invalidateSize({ animate: false, pan: false });
+};
+
+onMounted(async () => {
+  await nextTick();
   initMap();
   getUserLocation();
 });
 
 onUnmounted(() => {
+  invalidateTimers.forEach(t => clearTimeout(t));
+  invalidateTimers = [];
+  if (resizeObserver) {
+    resizeObserver.disconnect();
+    resizeObserver = null;
+  }
   if (map) {
     map.remove();
     map = null;
@@ -195,22 +209,50 @@ onUnmounted(() => {
 });
 
 const initMap = () => {
-  map = L.map('leaflet-map', {
+  const mapEl = document.getElementById('leaflet-map');
+  if (!mapEl) return;
+
+  map = L.map(mapEl, {
     center: [DEFAULT_LAT, DEFAULT_LNG],
-    zoom: 14,
-    zoomControl: true
+    zoom: 15,
+    zoomControl: true,
+    fadeAnimation: true,
+    zoomAnimation: true
   });
 
-  // Sử dụng OpenStreetMap Humanitarian (HOT) - 100% miễn phí, hoàn toàn không có watermark, không cần API key
-  L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    subdomains: ['a', 'b', 'c'],
-    maxZoom: 19
+  // Sử dụng Google Maps Tiles CDN Việt Nam (mt0-mt3) - tải tức thì, không bị rớt mảnh bản đồ, không cần API key
+  const tileLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=vi&x={x}&y={y}&z={z}', {
+    attribution: '&copy; Google Maps',
+    subdomains: ['0', '1', '2', '3'],
+    maxZoom: 20,
+    updateWhenIdle: false,
+    keepBuffer: 4
   }).addTo(map);
 
-  setTimeout(() => {
-    if (map) map.invalidateSize();
-  }, 300);
+  // Tự động tải lại riêng lẻ từng ô bản đồ nếu mạng chập chờn
+  tileLayer.on('tileerror', (err) => {
+    if (err && err.tile && !err.tile.dataset.retried) {
+      err.tile.dataset.retried = '1';
+      setTimeout(() => {
+        err.tile.src = err.tile.src;
+      }, 400);
+    }
+  });
+
+  // Tự động cập nhật kích thước bản đồ mỗi khi khung chứa thay đổi (xử lý triệt để lỗi trắng/xám bản đồ khi chuyển trang)
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => {
+      refreshMapLayout();
+    });
+    resizeObserver.observe(mapEl);
+  }
+
+  updateUserMarker(DEFAULT_LAT, DEFAULT_LNG);
+
+  [100, 300, 600, 1000].forEach(delay => {
+    const timer = setTimeout(refreshMapLayout, delay);
+    invalidateTimers.push(timer);
+  });
 };
 
 const getUserLocation = () => {
@@ -233,12 +275,14 @@ const getUserLocation = () => {
       updateUserMarker(DEFAULT_LAT, DEFAULT_LNG);
       fetchFacilities(DEFAULT_LAT, DEFAULT_LNG, searchQuery.value.trim(), activeCategory.value);
     },
-    { timeout: 7000 }
+    { timeout: 5000 }
   );
 };
 
 const updateUserMarker = (lat, lng) => {
   if (!map) return;
+
+  refreshMapLayout();
 
   const userIcon = L.divIcon({
     className: 'custom-user-marker',
@@ -254,7 +298,7 @@ const updateUserMarker = (lat, lng) => {
     userMarker.bindPopup('<strong>Vị trí của bạn</strong>');
   }
 
-  map.setView([lat, lng], 15);
+  map.setView([lat, lng], 15, { animate: false });
 };
 
 const setCategory = (cat) => {
@@ -372,6 +416,7 @@ const fetchFacilities = async (lat, lng, customQuery = '', category = activeCate
 
 const renderMarkers = () => {
   if (!map) return;
+  refreshMapLayout();
   clearMarkers();
 
   facilities.value.forEach(f => {

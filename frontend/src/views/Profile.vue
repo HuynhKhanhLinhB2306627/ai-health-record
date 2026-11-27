@@ -157,7 +157,6 @@ const saving = ref(false);
 const uploadingAvatar = ref(false);
 const canEdit = ref(true); 
 
-const isDarkMode = computed(() => document.documentElement.getAttribute('data-bs-theme') === 'dark');
 
 const avatarUrl = (avatar) => {
   if (!avatar) return null;

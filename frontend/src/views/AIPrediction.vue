@@ -11,19 +11,14 @@
               </div>
               <div>
                 <h3 class="fw-bold mb-1 text-theme-main">Dự đoán Nguy cơ Tim mạch</h3>
-                <p class="text-theme-muted small mb-0">Hệ thống AI dựa trên thuật toán XGBoost tiên tiến</p>
+                <p class="text-theme-muted small mb-0">Mô hình Mạng nơ-ron Lượng tử (Quantum Neural Network)</p>
               </div>
             </div>
           </div>
 
           <div class="card-body p-4 bg-theme-card">
             <div class="mb-4">
-              <div class="d-flex justify-content-between align-items-center mb-1">
-                <label class="form-label small fw-bold text-theme-main mb-0">Hồ sơ áp dụng</label>
-                <router-link :to="{ path: '/documents', query: { profileId: selectedProfileId } }" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 extra-small fw-bold">
-                  <i class="bi bi-magic me-1"></i> Quét từ tài liệu xét nghiệm
-                </router-link>
-              </div>
+              <label class="form-label small fw-bold text-theme-main mb-2">Hồ sơ áp dụng</label>
               <div class="d-flex gap-2 align-items-center">
                 <select
                   class="form-select bg-theme-light text-theme-main border-theme shadow-none"
@@ -43,7 +38,7 @@
                 <span v-if="profilesLoading" class="spinner-border spinner-border-sm text-primary"></span>
               </div>
               <small class="text-theme-muted extra-small d-block mt-1">
-                Mặc định lấy hồ sơ hiện tại. Bạn có thể đổi sang hồ sơ khác hoặc quét phiếu xét nghiệm để tự động điền chỉ số.
+                Tự động điền các chỉ số đo lường mới nhất từ hồ sơ được chọn.
               </small>
             </div>
 
@@ -238,7 +233,7 @@
               <div class="bg-theme-card text-theme-main rounded-4 p-4 shadow-sm border border-theme">
                 <h6 class="fw-bold border-bottom border-theme pb-2 mb-3 text-primary"><i class="bi bi-shield-check me-2"></i> Lời khuyên từ AI:</h6>
                 <ul class="list-unstyled mb-0">
-                  <li v-for="(rec, idx) in result.recommendations" :key="idx" class="mb-2 small d-flex">
+                  <li v-for="(rec, idx) in cleanRecommendations" :key="idx" class="mb-2 small d-flex">
                     <i class="bi bi-check2-circle text-success me-2 mt-1 flex-shrink-0"></i>
                     <span>{{ rec }}</span>
                   </li>
@@ -399,6 +394,13 @@ const riskColorClass = computed(() => {
   if (result.value.risk_level === 'CAO') return 'text-danger';
   if (result.value.risk_level === 'TRUNG BÌNH') return 'text-warning';
   return 'text-success';
+});
+
+const cleanRecommendations = computed(() => {
+  if (!result.value?.recommendations || !Array.isArray(result.value.recommendations)) return [];
+  return result.value.recommendations
+    .map(r => (typeof r === 'string' ? r.replace(/^[\[\]"',\s]+|[\[\]"',\s]+$/g, '').trim() : String(r).trim()))
+    .filter(r => r && r !== '[' && r !== ']' && r !== ',');
 });
 
 onMounted(async () => {

@@ -92,6 +92,9 @@
           <button @click="activeTab = 'medicines'" :class="['nav-link border-0 bg-transparent fw-bold py-3 px-4 transition-all rounded-top-3', isMedicalTab ? 'active text-primary bg-theme-card shadow-sm' : 'text-theme-muted hover-bg']">
             <i class="bi bi-heart-pulse-fill me-2"></i>DANH MỤC Y TẾ
           </button>
+          <button @click="switchToRagTab" :class="['nav-link border-0 bg-transparent fw-bold py-3 px-4 transition-all rounded-top-3', isRagTab ? 'active text-primary bg-theme-card shadow-sm' : 'text-theme-muted hover-bg']">
+            <i class="bi bi-database-fill-gear me-2"></i>TÀI LIỆU AI (RAG)
+          </button>
         </nav>
       </div>
 
@@ -494,6 +497,95 @@
             </transition>
           </div>
         </div>
+
+        <div v-if="isRagTab" class="h-100 d-flex flex-column p-4 bg-theme-card">
+          <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4 p-3 rounded-4 bg-theme-light border border-theme">
+            <div>
+              <h6 class="fw-bold text-theme-main mb-1">
+                <i class="bi bi-file-earmark-medical-fill text-primary me-2"></i>Kho Tài liệu Tư vấn Sức khỏe (FAISS Vector DB)
+              </h6>
+              <small class="text-theme-muted">
+                Tải lên tài liệu y khoa chuẩn định dạng <strong>.pdf</strong> hoặc <strong>.docx</strong> để AI phân đoạn (Semantic Chunking) và dùng làm nguồn tư vấn.
+              </small>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+              <input
+                ref="ragFileInput"
+                type="file"
+                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                class="form-control form-control-sm bg-theme-card text-theme-main border border-theme rounded-pill px-3"
+                style="max-width: 260px;"
+                @change="onRagFileChange"
+                :disabled="uploadingRag"
+              >
+              <button
+                class="btn btn-primary btn-sm rounded-pill px-4 py-2 fw-bold shadow-sm d-flex align-items-center gap-2 flex-shrink-0"
+                @click="handleUploadRagDocument"
+                :disabled="!selectedRagFile || uploadingRag"
+              >
+                <span v-if="uploadingRag" class="spinner-border spinner-border-sm"></span>
+                <i v-else class="bi bi-cloud-arrow-up-fill"></i>
+                <span>{{ uploadingRag ? 'Đang xử lý Vector...' : 'Tải lên RAG' }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="table-responsive rounded-4 border border-theme shadow-sm overflow-hidden">
+            <table class="table table-hover align-middle mb-0 text-theme-main">
+              <thead class="table-theme-header extra-small text-uppercase fw-bold">
+                <tr>
+                  <th class="ps-4 py-3">Tên tài liệu</th>
+                  <th class="py-3">Định dạng</th>
+                  <th class="py-3">Dung lượng</th>
+                  <th class="py-3">Số đoạn (Chunks)</th>
+                  <th class="py-3">Ngày nạp</th>
+                  <th class="text-end pe-4 py-3">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody class="bg-theme-card">
+                <tr v-if="loadingRagDocs">
+                  <td colspan="6" class="text-center py-5 text-theme-muted">
+                    <div class="spinner-border spinner-border-sm text-primary me-2"></div>
+                    Đang tải danh sách tài liệu RAG...
+                  </td>
+                </tr>
+                <tr v-else-if="ragDocuments.length === 0">
+                  <td colspan="6" class="text-center py-5 text-theme-muted bg-theme-light border-0">
+                    <i class="bi bi-folder2-open display-6 d-block mb-2 opacity-25"></i>
+                    Chưa có tài liệu tư vấn nào trong kho FAISS. Hãy tải lên file PDF hoặc Word (.docx).
+                  </td>
+                </tr>
+                <tr v-else v-for="doc in ragDocuments" :key="doc.id" class="transition-all hover-bg">
+                  <td class="ps-4 fw-bold text-primary py-3">
+                    <div class="d-flex align-items-center gap-2">
+                      <i :class="doc.fileType === 'PDF' ? 'bi bi-file-earmark-pdf-fill text-danger' : 'bi bi-file-earmark-word-fill text-primary'"></i>
+                      <span>{{ doc.filename }}</span>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="badge bg-theme-light text-theme-main border border-theme">{{ doc.fileType }}</span>
+                  </td>
+                  <td class="small text-theme-muted">{{ formatFileSize(doc.fileSize) }}</td>
+                  <td>
+                    <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-3 py-1">
+                      {{ doc.chunkCount }} chunks
+                    </span>
+                  </td>
+                  <td class="small text-theme-muted">{{ doc.uploadedAt }}</td>
+                  <td class="text-end pe-4">
+                    <button
+                      class="btn btn-sm btn-light bg-theme-light border border-theme text-danger rounded-circle shadow-sm hover-danger transition-all"
+                      @click="handleDeleteRagDocument(doc)"
+                      title="Xóa khỏi kho RAG"
+                    >
+                      <i class="bi bi-trash3-fill"></i>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -636,7 +728,6 @@ const PAGE_SIZE = {
   approvedMeds: 8
 };
 
-const currentDate = ref(new Date().toLocaleDateString('vi-VN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }));
 
 const newMedicine = reactive({
   name: '',
@@ -653,6 +744,13 @@ const editingMedicine = reactive({
 
 const isCommunityTab = computed(() => activeTab.value === 'posts');
 const isMedicalTab = computed(() => activeTab.value === 'medicines');
+const isRagTab = computed(() => activeTab.value === 'rag');
+
+const ragDocuments = ref([]);
+const selectedRagFile = ref(null);
+const ragFileInput = ref(null);
+const uploadingRag = ref(false);
+const loadingRagDocs = ref(false);
 const pendingMedicines = computed(() => allMedicines.value.filter(m => !m.isApproved));
 const approvedMedicines = computed(() => allMedicines.value.filter(m => m.isApproved));
 
@@ -819,6 +917,7 @@ const fetchData = async () => {
       ...(statsRes.data || {})
     };
   } catch (err) { console.error("Lỗi tải dữ liệu quản trị:", err); }
+  fetchRagDocuments();
 };
 
 const handleApprove = async (id) => {
@@ -896,6 +995,83 @@ const adminAddMedicine = async () => {
     newMedicine.name = ''; newMedicine.unit = ''; newMedicine.description = '';
     fetchData();
   } catch (err) { toast.error(err.response?.data?.message || "Lỗi khi thêm thuốc."); }
+};
+
+const fetchRagDocuments = async () => {
+  loadingRagDocs.value = true;
+  try {
+    const res = await axios.get('/api/admin/rag/documents');
+    ragDocuments.value = Array.isArray(res.data) ? res.data : [];
+  } catch (err) {
+    toast.error(err.response?.data?.error || 'Không tải được danh sách tài liệu RAG.');
+  } finally {
+    loadingRagDocs.value = false;
+  }
+};
+
+const switchToRagTab = () => {
+  activeTab.value = 'rag';
+  fetchRagDocuments();
+};
+
+const onRagFileChange = (e) => {
+  const file = e.target.files?.[0];
+  if (!file) {
+    selectedRagFile.value = null;
+    return;
+  }
+  const lower = file.name.toLowerCase();
+  if (!lower.endsWith('.pdf') && !lower.endsWith('.docx')) {
+    toast.error('Chỉ chấp nhận file PDF (.pdf) hoặc Word (.docx).');
+    e.target.value = '';
+    selectedRagFile.value = null;
+    return;
+  }
+  selectedRagFile.value = file;
+};
+
+const handleUploadRagDocument = async () => {
+  if (!selectedRagFile.value || uploadingRag.value) return;
+  uploadingRag.value = true;
+  try {
+    const formData = new FormData();
+    formData.append('file', selectedRagFile.value);
+    await axios.post('/api/admin/rag/documents', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 300000
+    });
+    toast.success('Đã phân đoạn và nạp tài liệu vào kho RAG thành công.');
+    selectedRagFile.value = null;
+    if (ragFileInput.value) ragFileInput.value.value = '';
+  } catch (err) {
+    let errMsg = err.response?.data?.error || 'Lỗi khi nạp tài liệu vào RAG.';
+    try {
+      const parsed = JSON.parse(errMsg);
+      if (parsed.detail) errMsg = parsed.detail;
+    } catch (_) {}
+    toast.error(errMsg);
+  } finally {
+    uploadingRag.value = false;
+    await fetchRagDocuments();
+  }
+};
+
+const handleDeleteRagDocument = async (doc) => {
+  if (!await toast.confirm('Xác nhận xóa', `Xóa tài liệu "${doc.filename}" khỏi kho tri thức RAG?`)) return;
+  try {
+    await axios.delete(`/api/admin/rag/documents/${doc.id}`);
+    toast.success('Đã xóa tài liệu khỏi kho RAG.');
+    await fetchRagDocuments();
+  } catch (err) {
+    toast.error(err.response?.data?.error || 'Lỗi khi xóa tài liệu RAG.');
+  }
+};
+
+const formatFileSize = (bytes) => {
+  if (!bytes) return '0 KB';
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(1)} KB`;
+  return `${(kb / 1024).toFixed(2)} MB`;
 };
 
 const formatDate = (dateStr) => {

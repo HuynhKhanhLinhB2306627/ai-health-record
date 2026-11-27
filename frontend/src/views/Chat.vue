@@ -3,8 +3,9 @@
     <div class="chat-container bg-theme-card p-0 overflow-hidden shadow-sm border border-theme">
       <div class="row g-0 h-100">
         
-        
-        <div class="col-md-4 col-lg-3 border-end border-theme bg-theme-light chat-sidebar d-flex flex-column">
+        <!-- Sidebar Room List -->
+        <div class="col-md-4 col-lg-3 border-end border-theme bg-theme-light chat-sidebar flex-column"
+             :class="activeRoom ? 'd-none d-md-flex' : 'd-flex'">
           <div class="p-3 border-bottom border-theme bg-theme-card">
             <h5 class="fw-bold mb-3 text-theme-main">Trò chuyện</h5>
             <div class="input-group shadow-sm rounded-pill overflow-hidden">
@@ -16,7 +17,7 @@
           </div>
           
           <div class="room-list flex-grow-1 overflow-auto bg-theme-card custom-scrollbar">
-            
+            <!-- Search Results -->
             <div v-if="searchQuery.trim()" class="search-results border-bottom border-theme bg-theme-light bg-opacity-50">
               <div v-for="user in searchResults" :key="user.id" 
                    class="room-item p-3 border-bottom border-theme" 
@@ -34,24 +35,46 @@
               </div>
             </div>
 
-            
+            <!-- Empty State when no rooms -->
+            <div v-if="!rooms.length && !searchQuery.trim()" class="p-4 text-center text-theme-muted my-auto">
+              <div class="mb-2 opacity-50"><i class="bi bi-chat-left-dots fs-1"></i></div>
+              <div class="fw-semibold small">Chưa có cuộc trò chuyện nào</div>
+              <div class="extra-small opacity-75 mt-1">Tìm kiếm người dùng ở trên để bắt đầu nhắn tin</div>
+            </div>
+
+            <!-- Rooms List -->
             <div v-for="room in rooms" :key="room.id" 
-                 class="room-item p-3 border-bottom border-theme position-relative" 
+                 class="room-item p-3 border-bottom border-theme position-relative transition-all" 
                  :class="{ 'active-room': activeRoom?.id === room.id }"
                  @click="selectRoom(room)">
               <div class="d-flex align-items-center gap-3">
-                <img :src="getAvatarUrl(room.avatar, room.name)" class="room-avatar border border-theme" />
-                <div class="flex-grow-1 overflow-hidden">
-                  <h6 class="mb-0 fw-bold text-truncate text-theme-main">{{ room.name }}</h6>
-                  <p class="mb-0 small text-theme-muted text-truncate">Nhấn để trò chuyện</p>
+                <div class="position-relative flex-shrink-0">
+                  <img :src="getAvatarUrl(room.avatar, room.name)" class="room-avatar border border-theme" />
+                </div>
+                <div class="flex-grow-1 min-w-0 overflow-hidden">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <h6 class="mb-0 fw-semibold text-truncate text-theme-main" :class="{ 'fw-bold': room.unreadCount > 0 }">{{ room.name }}</h6>
+                    <span v-if="room.lastMessageTime" class="extra-small text-theme-muted flex-shrink-0 ms-2" :class="{ 'text-primary fw-medium': room.unreadCount > 0 }">
+                      {{ room.lastMessageTime }}
+                    </span>
+                  </div>
+                  <div class="d-flex justify-content-between align-items-center">
+                    <p class="mb-0 small text-truncate" :class="room.unreadCount > 0 ? 'text-theme-main fw-semibold' : 'text-theme-muted'">
+                      {{ room.lastMessage || 'Bắt đầu trò chuyện' }}
+                    </p>
+                    <span v-if="room.unreadCount > 0" class="badge rounded-pill bg-danger unread-badge flex-shrink-0 ms-2">
+                      {{ room.unreadCount > 99 ? '99+' : room.unreadCount }}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        
-        <div class="col-md-8 col-lg-9 d-flex flex-column position-relative bg-theme-card">
+        <!-- Chat Main Area -->
+        <div class="col-md-8 col-lg-9 flex-column position-relative bg-theme-card chat-main"
+             :class="activeRoom ? 'd-flex' : 'd-none d-md-flex'">
           
           <div v-if="!isConnected" class="socket-status-alert text-center py-1 bg-warning text-dark small fw-medium">
             <i class="bi bi-exclamation-triangle-fill me-1"></i>
@@ -64,9 +87,14 @@
           </div>
 
           <template v-else>
-            
+            <!-- Chat Header -->
             <div class="chat-header p-3 border-bottom border-theme d-flex justify-content-between align-items-center shadow-sm z-1 bg-theme-card">
               <div class="d-flex align-items-center gap-3">
+                <!-- Mobile Back Button -->
+                <button class="btn btn-link text-theme-main p-0 d-md-none back-btn me-1 shadow-none" 
+                        @click="activeRoom = null" title="Quay lại">
+                  <i class="bi bi-arrow-left fs-4"></i>
+                </button>
                 <img :src="getAvatarUrl(activeRoom.avatar, activeRoom.name)" class="room-avatar border border-theme" />
                 <div>
                   <h6 class="mb-0 fw-bold text-theme-main">{{ activeRoom.name }}</h6>
@@ -89,40 +117,46 @@
               </div>
             </div>
 
-            
+            <!-- Chat History -->
             <div class="chat-history flex-grow-1 overflow-auto p-4 bg-theme-light bg-opacity-50 custom-scrollbar position-relative" 
                  ref="msgContainer" @scroll="handleScroll">
-              <div v-for="(msg, index) in messages" :key="msg.id || msg.tempId || index" 
-                   class="msg-wrapper mb-3 d-flex align-items-end gap-2" 
-                   :class="isMyMessage(msg) ? 'justify-content-end' : 'justify-content-start'"
-                   :style="{ opacity: msg.isPending ? 0.7 : 1 }">
-                
-                
-                <img v-if="!isMyMessage(msg)" 
-                     :src="getAvatarUrl(msg.avatar, msg.sender)" 
-                     class="message-avatar shadow-sm border border-white"
-                     loading="eager" />
+              <template v-for="(msg, index) in messages" :key="msg.id || msg.tempId || index">
+                <!-- Date separator -->
+                <div v-if="shouldShowDateSeparator(index)" class="date-divider text-center my-3">
+                  <span class="badge date-badge bg-theme-card text-theme-muted border border-theme rounded-pill fw-normal px-3 py-1 shadow-xs">
+                    {{ formatDateSeparator(msg.date) }}
+                  </span>
+                </div>
 
-                <div class="msg-bubble shadow-sm" :class="isMyMessage(msg) ? 'mine bg-primary text-white' : 'other bg-theme-card text-theme-main border border-theme'">
-                  {{ msg.content }}
-                  <div class="msg-time mt-1 opacity-75 small d-flex align-items-center gap-1" style="font-size: 0.65rem;">
-                    {{ msg.time }}
-                    <i v-if="msg.isPending" class="bi bi-clock-history"></i>
-                    <i v-if="msg.isError" class="bi bi-exclamation-circle text-danger"></i>
-                    <button
-                      v-if="isMyMessage(msg) && msg.id && !msg.isPending"
-                      type="button"
-                      class="btn btn-link btn-sm p-0 ms-1 delete-msg-btn"
-                      title="Xóa tin nhắn"
-                      @click.stop="requestDeleteMessage(msg)"
-                    >
-                      <i class="bi bi-trash3"></i>
-                    </button>
+                <div class="msg-wrapper mb-3 d-flex align-items-end gap-2" 
+                     :class="isMyMessage(msg) ? 'justify-content-end' : 'justify-content-start'"
+                     :style="{ opacity: msg.isPending ? 0.7 : 1 }">
+                  
+                  <img v-if="!isMyMessage(msg)" 
+                       :src="getAvatarUrl(msg.avatar, msg.sender)" 
+                       class="message-avatar shadow-sm border border-white"
+                       loading="eager" />
+
+                  <div class="msg-bubble shadow-sm" :class="isMyMessage(msg) ? 'mine bg-primary text-white' : 'other bg-theme-card text-theme-main border border-theme'">
+                    {{ msg.content }}
+                    <div class="msg-time mt-1 opacity-75 small d-flex align-items-center gap-1" style="font-size: 0.65rem;">
+                      {{ msg.time }}
+                      <i v-if="msg.isPending" class="bi bi-clock-history"></i>
+                      <i v-if="msg.isError" class="bi bi-exclamation-circle text-danger"></i>
+                      <button
+                        v-if="isMyMessage(msg) && msg.id && !msg.isPending"
+                        type="button"
+                        class="btn btn-link btn-sm p-0 ms-1 delete-msg-btn"
+                        title="Xóa tin nhắn"
+                        @click.stop="requestDeleteMessage(msg)"
+                      >
+                        <i class="bi bi-trash3"></i>
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
+              </template>
 
-              
               <button v-if="showScrollDownBtn" 
                       class="btn btn-primary btn-sm rounded-circle position-absolute scroll-down-btn shadow-lg animate-bounce"
                       @click="scrollToBottom(true)">
@@ -130,7 +164,7 @@
               </button>
             </div>
 
-            
+            <!-- Chat Input Area -->
             <div class="chat-input-area p-3 border-top border-theme bg-theme-card shadow-inner">
               <div v-if="isBlockedByMe || isBlockedByTarget" class="blocked-chat-notice rounded-3 px-3 py-2 d-flex align-items-center gap-2">
                 <i class="bi bi-slash-circle text-danger"></i>
@@ -173,7 +207,7 @@ const activeRoom = ref(null);
 const messages = ref([]);
 const newMessage = ref('');
 const chatTextarea = ref(null);
-const currentUser = ref({ email: '', fullName: '', avatar: '' });
+const currentUser = ref({ id: null, email: '', fullName: '', avatar: '' });
 const msgContainer = ref(null);
 const showScrollDownBtn = ref(false);
 
@@ -186,6 +220,7 @@ const isBlockedByTarget = computed(() => !!activeRoom.value?.blockedByTarget);
 
 let stompClient = null;
 let currentSubscription = null;
+let userSubscription = null;
 
 const isMyMessage = (msg) => {
   if (!msg || !msg.senderEmail || !currentUser.value.email) return false;
@@ -199,7 +234,6 @@ const getAvatarUrl = (avatar, name) => {
   
   if (avatar.startsWith('http')) return avatar;
 
-  
   let baseUrl = axios.defaults.baseURL || '';
   if (!baseUrl.endsWith('/')) baseUrl += '/';
   
@@ -210,6 +244,7 @@ const fetchInitialData = async () => {
   try {
     const meRes = await axios.get('/api/chat/me');
     currentUser.value = {
+      id: meRes.data.id || null,
       email: meRes.data.email,
       fullName: meRes.data.fullName,
       avatar: meRes.data.avatar || null
@@ -224,11 +259,11 @@ const fetchInitialData = async () => {
 const fetchRooms = async () => {
   try {
     const roomsRes = await axios.get('/api/chat/rooms');
-    
     rooms.value = (roomsRes.data || []).map(r => ({
-        ...r,
-        blockedByMe: !!r.blockedByMe,
-        blockedByTarget: !!r.blockedByTarget
+      ...r,
+      unreadCount: Number(r.unreadCount || 0),
+      blockedByMe: !!r.blockedByMe,
+      blockedByTarget: !!r.blockedByTarget
     }));
   } catch (err) { console.error("Lỗi lấy danh sách phòng:", err); }
 };
@@ -241,9 +276,10 @@ const checkUrlForRoom = async () => {
       try {
         const res = await axios.get(`/api/chat/rooms/${roomId}`);
         room = {
-            ...res.data,
-            blockedByMe: !!res.data.blockedByMe,
-            blockedByTarget: !!res.data.blockedByTarget
+          ...res.data,
+          unreadCount: 0,
+          blockedByMe: !!res.data.blockedByMe,
+          blockedByTarget: !!res.data.blockedByTarget
         };
         rooms.value.unshift(room);
       } catch (e) { return; }
@@ -264,36 +300,39 @@ const selectRoom = async (room) => {
     currentSubscription = null;
   }
 
-  
   const existingRoom = rooms.value.find(r => r.id === room.id);
   activeRoom.value = existingRoom || room;
+  if (activeRoom.value) {
+    activeRoom.value.unreadCount = 0;
+  }
   
   messages.value = [];
   searchQuery.value = '';
   searchResults.value = [];
   
   try {
-    
+    // Mark room as read in backend
+    axios.post(`/api/chat/rooms/${activeRoom.value.id}/read`).catch(() => {});
+
     const roomRes = await axios.get(`/api/chat/rooms/${activeRoom.value.id}`);
     if (roomRes.data) {
-        
-        
-        const rIndex = rooms.value.findIndex(r => r.id === activeRoom.value.id);
-        const current = rIndex !== -1 ? rooms.value[rIndex] : activeRoom.value;
-        const mergedRoom = {
-          ...current,
-          ...roomRes.data,
-          avatar: roomRes.data.avatar || current?.avatar || null,
-          blockedByMe: !!roomRes.data.blockedByMe,
-          blockedByTarget: !!roomRes.data.blockedByTarget
-        };
+      const rIndex = rooms.value.findIndex(r => r.id === activeRoom.value.id);
+      const current = rIndex !== -1 ? rooms.value[rIndex] : activeRoom.value;
+      const mergedRoom = {
+        ...current,
+        ...roomRes.data,
+        unreadCount: 0,
+        avatar: roomRes.data.avatar || current?.avatar || null,
+        blockedByMe: !!roomRes.data.blockedByMe,
+        blockedByTarget: !!roomRes.data.blockedByTarget
+      };
 
-        if (rIndex !== -1) {
-          rooms.value[rIndex] = mergedRoom;
-        } else {
-          rooms.value.unshift(mergedRoom);
-        }
-        activeRoom.value = { ...mergedRoom };
+      if (rIndex !== -1) {
+        rooms.value[rIndex] = mergedRoom;
+      } else {
+        rooms.value.unshift(mergedRoom);
+      }
+      activeRoom.value = { ...mergedRoom };
     }
 
     const history = await axios.get(`/api/chat/history/${activeRoom.value.id}`);
@@ -319,15 +358,75 @@ const connectWebSocket = () => {
   const token = localStorage.getItem('accessToken');
   const headers = token ? { 'Authorization': 'Bearer ' + token } : {};
   
-  stompClient.connect(headers, (frame) => {
+  stompClient.connect(headers, () => {
     isConnected.value = true;
+    
+    // Subscribe to personal topic for real-time room updates
+    if (currentUser.value.id) {
+      subscribeToUserChat(currentUser.value.id);
+    }
+
     if (activeRoom.value) {
       subscribeToRoom(activeRoom.value.id);
     }
-  }, (error) => {
+  }, () => {
     isConnected.value = false;
     setTimeout(connectWebSocket, 5000);
   });
+};
+
+const subscribeToUserChat = (userId) => {
+  if (!stompClient || !isConnected.value) return;
+  if (userSubscription) {
+    try { userSubscription.unsubscribe(); } catch (e) {}
+  }
+  userSubscription = stompClient.subscribe(`/topic/users/${userId}/chat`, (res) => {
+    try {
+      const msg = JSON.parse(res.body);
+      if (msg) handleUserIncomingMessage(msg);
+    } catch (e) {
+      console.error("Lỗi parse user chat message:", e);
+    }
+  });
+};
+
+const handleUserIncomingMessage = (msg) => {
+  const roomId = msg.roomId;
+  if (!roomId) return;
+
+  const rIdx = rooms.value.findIndex(r => r.id === roomId);
+  if (rIdx !== -1) {
+    const targetRoom = rooms.value[rIdx];
+    targetRoom.lastMessage = msg.content;
+    targetRoom.lastMessageTime = msg.time || 'Vừa xong';
+
+    if (activeRoom.value && activeRoom.value.id === roomId) {
+      targetRoom.unreadCount = 0;
+      axios.post(`/api/chat/rooms/${roomId}/read`).catch(() => {});
+      if (!messages.value.some(m => m.id === msg.id || (m.tempId && m.tempId === msg.tempId))) {
+        messages.value.push(msg);
+        scrollToBottom();
+      }
+    } else {
+      targetRoom.unreadCount = (targetRoom.unreadCount || 0) + 1;
+    }
+
+    rooms.value.splice(rIdx, 1);
+    rooms.value.unshift(targetRoom);
+  } else {
+    axios.get(`/api/chat/rooms/${roomId}`).then(res => {
+      if (res.data) {
+        const isCurrent = activeRoom.value?.id === roomId;
+        const newRoom = {
+          ...res.data,
+          lastMessage: msg.content,
+          lastMessageTime: msg.time || 'Vừa xong',
+          unreadCount: isCurrent ? 0 : 1
+        };
+        rooms.value.unshift(newRoom);
+      }
+    }).catch(() => {});
+  }
 };
 
 const subscribeToRoom = (roomId) => {
@@ -346,20 +445,16 @@ const subscribeToRoom = (roomId) => {
 };
 
 const handleIncomingMessage = (msg, roomId) => {
-  
   if (msg.type === 'SYSTEM' && (msg.content === 'BLOCK' || msg.content === 'UNBLOCK')) {
     const isBlockAction = msg.content === 'BLOCK';
     const isByMe = msg.senderEmail && currentUser.value.email && 
                    msg.senderEmail.toLowerCase() === currentUser.value.email.toLowerCase();
     
-    
     rooms.value = rooms.value.map(r => {
       if (r.id == roomId) {
-        
         const updatedRoom = { ...r };
         if (isByMe) updatedRoom.blockedByMe = isBlockAction;
         else updatedRoom.blockedByTarget = isBlockAction;
-        
         
         if (activeRoom.value && activeRoom.value.id == roomId) {
           activeRoom.value = updatedRoom;
@@ -370,7 +465,6 @@ const handleIncomingMessage = (msg, roomId) => {
     });
     return;
   }
-  
   
   if (msg.type === 'SYSTEM' && typeof msg.content === 'string' && msg.content.startsWith('DELETE:')) {
     const deletedId = Number(msg.content.replace('DELETE:', ''));
@@ -383,22 +477,18 @@ const handleIncomingMessage = (msg, roomId) => {
     return;
   }
   
-  
   if (msg.type === 'ERROR') {
     const isByMe = msg.senderEmail && currentUser.value.email && 
                    msg.senderEmail.toLowerCase() === currentUser.value.email.toLowerCase();
     
     if (isByMe && msg.tempId) {
-      
       const pendingIdx = messages.value.findIndex(m => m.tempId === msg.tempId && m.isPending);
       if (pendingIdx !== -1) {
         messages.value.splice(pendingIdx, 1);
       }
       
-      
       if (msg.content === 'BLOCKED_BY_USER') {
         toast.error("Không thể gửi tin nhắn. Người này đã chặn bạn.");
-        
         if (activeRoom.value && activeRoom.value.id == roomId) {
           activeRoom.value = { ...activeRoom.value, blockedByTarget: true };
           const rIdx = rooms.value.findIndex(r => r.id == roomId);
@@ -424,6 +514,17 @@ const handleIncomingMessage = (msg, roomId) => {
       scrollToBottom();
     }
   }
+
+  // Update room list entry
+  const rIdx = rooms.value.findIndex(r => r.id === roomId);
+  if (rIdx !== -1) {
+    const targetRoom = rooms.value[rIdx];
+    targetRoom.lastMessage = msg.content;
+    targetRoom.lastMessageTime = msg.time || 'Vừa xong';
+    targetRoom.unreadCount = 0;
+    rooms.value.splice(rIdx, 1);
+    rooms.value.unshift(targetRoom);
+  }
 };
 
 const autoResizeTextarea = () => {
@@ -443,14 +544,17 @@ const sendMessage = () => {
   const tempId = Date.now().toString() + Math.random().toString(36).substr(2, 9);
   const now = new Date();
   const timeStr = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+  const dateStr = now.toISOString().slice(0, 10);
 
   const optimisticMsg = {
     tempId: tempId,
+    roomId: activeRoom.value.id,
     content: content,
     sender: currentUser.value.fullName,
     senderEmail: currentUser.value.email,
     avatar: currentUser.value.avatar,
     time: timeStr,
+    date: dateStr,
     type: 'CHAT',
     isPending: true
   };
@@ -459,9 +563,18 @@ const sendMessage = () => {
   scrollToBottom(true);
   newMessage.value = '';
   
-  
   if (chatTextarea.value) {
     chatTextarea.value.style.height = 'auto';
+  }
+
+  // Update room list immediately
+  const rIdx = rooms.value.findIndex(r => r.id === activeRoom.value.id);
+  if (rIdx !== -1) {
+    const current = rooms.value[rIdx];
+    current.lastMessage = content;
+    current.lastMessageTime = timeStr;
+    rooms.value.splice(rIdx, 1);
+    rooms.value.unshift(current);
   }
 
   const msgObj = {
@@ -513,7 +626,7 @@ const startChatWith = async (user) => {
     const res = await axios.get(`/api/chat/room/with/${user.id}`);
     const room = {
       ...res.data,
-      
+      unreadCount: 0,
       avatar: res.data?.avatar || user.avatar || null
     };
     if (!rooms.value.find(r => r.id === room.id)) {
@@ -541,7 +654,6 @@ const toggleBlock = async () => {
       await axios.post(url);
       
       const newStatus = !currentlyBlocked;
-      
       
       const rIndex = rooms.value.findIndex(r => r.id == roomId);
       if (rIndex !== -1) {
@@ -578,9 +690,31 @@ const scrollToBottom = (force = false) => {
   });
 };
 
+const shouldShowDateSeparator = (index) => {
+  if (index === 0) return true;
+  const prevMsg = messages.value[index - 1];
+  const currMsg = messages.value[index];
+  if (!currMsg || !currMsg.date) return false;
+  return currMsg.date !== prevMsg?.date;
+};
+
+const formatDateSeparator = (dateStr) => {
+  if (!dateStr) return '';
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  if (dateStr === today) return 'Hôm nay';
+  if (dateStr === yesterday) return 'Hôm qua';
+  const parts = dateStr.split('-');
+  if (parts.length === 3) {
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+  return dateStr;
+};
+
 onMounted(fetchInitialData);
 onUnmounted(() => { 
   if (currentSubscription) currentSubscription.unsubscribe();
+  if (userSubscription) userSubscription.unsubscribe();
   if (stompClient) {
     try { stompClient.disconnect(); } catch (e) {}
   }
@@ -591,7 +725,7 @@ onUnmounted(() => {
 .chat-page { height: calc(100vh - 130px); display: flex; flex-direction: column; overflow: hidden; }
 .chat-container { flex: 1; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; min-height: 0; height: 100%; }
 .row.g-0.h-100 { height: 100% !important; flex-wrap: nowrap; }
-.chat-sidebar, .col-md-8 { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+.chat-sidebar, .chat-main { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
 .room-list { flex: 1; overflow-y: auto; }
 .chat-history { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; }
 .chat-input-area { flex-shrink: 0; background: var(--bg-card); z-index: 5; }
@@ -599,10 +733,10 @@ onUnmounted(() => {
   background: var(--bg-light);
   border: 1px solid var(--border-color);
 }
-.room-item { cursor: pointer; transition: 0.2s; }
+.room-item { cursor: pointer; transition: background-color 0.15s ease; }
 .room-item:hover { background-color: var(--hover-bg) !important; }
-.active-room { background-color: rgba(13, 110, 253, 0.1) !important; }
-.room-avatar { width: 45px; height: 45px; border-radius: 50%; flex-shrink: 0; }
+.active-room { background-color: rgba(13, 110, 253, 0.08) !important; }
+.room-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
 .msg-bubble { 
   max-width: 75%; 
   padding: 0.75rem 1rem; 
@@ -614,7 +748,7 @@ onUnmounted(() => {
 }
 .msg-bubble.mine { border-bottom-right-radius: 0.25rem; }
 .msg-bubble.other { border-bottom-left-radius: 0.25rem; }
-.send-btn { width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; }
+.send-btn { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
 .delete-msg-btn {
   color: inherit !important;
   opacity: 0.75;
@@ -638,13 +772,15 @@ onUnmounted(() => {
   opacity: 1;
 }
 .z-1 { z-index: 1; }
-.animate-fade-in { animation: fadeIn 0.4s ease-out; }
-@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.animate-fade-in { animation: fadeIn 0.3s ease-out; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 .custom-scrollbar::-webkit-scrollbar { width: 4px; }
 .custom-scrollbar::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 10px; }
 .shadow-inner { box-shadow: inset 0 5px 10px -5px rgba(0,0,0,0.05); }
 .border-theme { border-color: var(--border-color) !important; }
-
+.unread-badge { font-size: 0.65rem; padding: 0.25em 0.55em; font-weight: 600; }
+.date-divider { position: relative; }
+.date-badge { font-size: 0.72rem; letter-spacing: 0.2px; }
 
 .message-avatar { 
   width: 32px; 
@@ -665,31 +801,29 @@ onUnmounted(() => {
 
 @media (max-width: 767.98px) {
   .chat-page {
-    height: auto;
-    min-height: calc(100dvh - 120px);
-    overflow: visible;
+    height: calc(100dvh - 110px);
+    overflow: hidden;
   }
 
   .chat-container {
-    height: auto;
-    min-height: calc(100dvh - 140px);
+    height: 100%;
+    min-height: 0;
   }
 
   .row.g-0.h-100 {
-    flex-wrap: wrap;
-    height: auto !important;
+    height: 100% !important;
+    flex-wrap: nowrap;
   }
 
   .chat-sidebar {
     width: 100%;
-    max-height: 230px;
+    height: 100%;
     border-right: 0 !important;
-    border-bottom: 1px solid var(--border-color);
   }
 
-  .col-md-8 {
+  .chat-main {
     width: 100%;
-    min-height: 56dvh;
+    height: 100%;
   }
 
   .chat-history {
@@ -701,14 +835,14 @@ onUnmounted(() => {
   }
 
   .msg-bubble {
-    max-width: 88%;
+    max-width: 85%;
     font-size: 0.88rem;
     padding: 0.6rem 0.8rem;
   }
 
   .room-avatar {
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
   }
 
   .send-btn {

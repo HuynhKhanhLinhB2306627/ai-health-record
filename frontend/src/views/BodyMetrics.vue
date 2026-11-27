@@ -1,9 +1,9 @@
 <template>
   <div class="container-fluid py-2 body-metrics-page">
     <div class="d-flex justify-content-between align-items-center mb-4 page-toolbar">
-      <h3 class="fw-bold text-theme-main"><i class="bi bi-activity text-primary me-2"></i>Chỉ số cơ thể</h3>
-      <div class="row g-2 page-toolbar-actions">
-        <div class="col-12 col-md-8">
+      <h3 class="fw-bold text-theme-main mb-0"><i class="bi bi-activity text-primary me-2"></i>Chỉ số cơ thể</h3>
+      <div class="row g-2 page-toolbar-actions align-items-center">
+        <div class="col-12 col-sm-7">
           <div class="profile-selector shadow-sm rounded-pill bg-theme-card ps-3 pe-2 py-1 border border-theme d-flex align-items-center">
             <i class="bi bi-person-circle text-primary me-2"></i>
             <select class="form-select border-0 bg-transparent fw-semibold text-theme-main profile-select py-0" v-model="selectedProfileId" @change="fetchMetrics" style="box-shadow: none;">
@@ -11,11 +11,8 @@
             </select>
           </div>
         </div>
-        <div class="col-12 col-md-4 d-flex gap-2">
-          <router-link :to="{ path: '/documents', query: { profileId: selectedProfileId } }" class="btn btn-outline-primary shadow-sm rounded-pill px-3 fw-bold flex-grow-1 text-nowrap d-flex align-items-center justify-content-center">
-            <i class="bi bi-magic me-1"></i> Quét tài liệu
-          </router-link>
-          <button v-if="canEdit" class="btn btn-primary shadow-sm rounded-pill px-3 fw-bold flex-grow-1 text-nowrap" @click="openCreateModal">
+        <div class="col-12 col-sm-5">
+          <button v-if="canEdit" class="btn btn-primary shadow-sm rounded-pill px-3 py-1.5 fw-bold text-nowrap w-100 d-inline-flex align-items-center justify-content-center" @click="openCreateModal">
             <i class="bi bi-plus-circle me-1"></i> Ghi nhận mới
           </button>
         </div>
@@ -27,13 +24,15 @@
       <div class="col-6 col-md-3">
         <div class="bg-theme-card border border-theme shadow-sm rounded-4 p-3 text-center h-100">
           <small class="text-theme-muted fw-bold text-uppercase">Cân nặng</small>
-          <h2 class="fw-bold mt-1 mb-0 text-theme-main">{{ metrics[0].weight }} <span class="fs-6 fw-normal">kg</span></h2>
+          <h2 class="fw-bold mt-1 mb-0 text-theme-main" v-if="metrics[0].weight">{{ metrics[0].weight }} <span class="fs-6 fw-normal">kg</span></h2>
+          <h2 class="fw-bold text-theme-muted mt-1 mb-0" v-else>--</h2>
         </div>
       </div>
       <div class="col-6 col-md-3">
         <div class="bg-theme-card border border-theme shadow-sm rounded-4 p-3 text-center h-100">
           <small class="text-theme-muted fw-bold text-uppercase">BMI hiện tại</small>
-          <h2 class="fw-bold text-primary mt-1 mb-0">{{ metrics[0].bmi }}</h2>
+          <h2 class="fw-bold text-primary mt-1 mb-0" v-if="metrics[0].bmi">{{ metrics[0].bmi }}</h2>
+          <h2 class="fw-bold text-theme-muted mt-1 mb-0" v-else>--</h2>
         </div>
       </div>
       <div class="col-6 col-md-3">
@@ -62,8 +61,8 @@
           <h5 class="fw-bold mb-4 d-flex justify-content-between align-items-center text-theme-main">
             <span><i class="bi bi-graph-up text-primary me-2"></i>Biểu đồ xu hướng</span>
             <div class="btn-group btn-group-sm shadow-none">
-              <button class="btn btn-outline-primary" :class="{active: chartType==='weight'}" @click="chartType='weight'">Cân nặng</button>
               <button class="btn btn-outline-primary" :class="{active: chartType==='bmi'}" @click="chartType='bmi'">Chỉ số BMI</button>
+              <button class="btn btn-outline-primary" :class="{active: chartType==='weight'}" @click="chartType='weight'">Cân nặng</button>
             </div>
           </h5>
           <div class="body-metrics-chart">
@@ -101,9 +100,12 @@
                     <div class="fw-bold text-theme-main">{{ m.formattedDate }}</div>
                     <small class="text-theme-muted opacity-75">Lúc {{ m.formattedTime }}</small>
                   </td>
-                  <td class="text-theme-main">{{ m.height }}</td>
-                  <td class="text-theme-main">{{ m.weight }}</td>
-                  <td><span class="badge" :class="getBmiBadgeClass(m.bmi)">{{ m.bmi }}</span></td>
+                  <td class="text-theme-main">{{ m.height ?? '--' }}</td>
+                  <td class="text-theme-main">{{ m.weight ?? '--' }}</td>
+                  <td>
+                    <span v-if="m.bmi" class="badge" :class="getBmiBadgeClass(m.bmi)">{{ m.bmi }}</span>
+                    <span v-else class="text-theme-muted">--</span>
+                  </td>
                   <td class="small text-theme-main">
                     <span v-if="m.systolic && m.diastolic">{{ m.systolic }}/{{ m.diastolic }}</span>
                     <span v-else class="text-theme-muted italic">--</span>
@@ -131,7 +133,27 @@
           </div>
         </div>
 
-
+        <div class="bg-theme-card p-4 rounded-4 shadow-sm border border-theme mb-4">
+          <h6 class="fw-bold mb-3 text-theme-main">Phân loại Huyết áp (mmHg)</h6>
+          <div class="small text-theme-main">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span>Dưới 120 / 80</span>
+              <span class="badge bg-success">Bình thường</span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span>120 - 139 / 80 - 89</span>
+              <span class="badge bg-warning text-dark">Tiền cao HA</span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span>140 - 159 / 90 - 99</span>
+              <span class="badge bg-danger">Cao HA độ 1</span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center">
+              <span>Trên 160 / 100</span>
+              <span class="badge bg-danger">Cao HA độ 2</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -237,7 +259,7 @@ const loading = ref(true);
 const showModal = ref(false);
 const submitting = ref(false);
 const editingId = ref(null);
-const chartType = ref('weight'); 
+const chartType = ref('bmi'); 
 
 const isDarkMode = computed(() => document.documentElement.getAttribute('data-bs-theme') === 'dark');
 
@@ -411,22 +433,15 @@ const getBmiBadgeClass = (bmi) => {
   return 'bg-danger';
 };
 
-const formatDate = (dateStr) => {
-  if (!dateStr) return '---';
-  return new Date(dateStr).toLocaleDateString('vi-VN');
-};
-
 onMounted(fetchMetrics);
 </script>
 
 <style scoped>
-.hover-lift { transition: transform 0.2s, box-shadow 0.2s; }
-.hover-lift:hover { transform: translateY(-3px); box-shadow: 0 8px 15px rgba(0,0,0,0.05) !important; }
 .border-dashed { border: 2px dashed var(--border-color) !important; }
 .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); z-index: 2000; }
 .btn-group .btn { padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 600; }
 .border-theme { border-color: var(--border-color) !important; }
-.page-toolbar-actions { width: min(100%, 680px); }
+.page-toolbar-actions { width: min(100%, 520px); }
 .profile-selector { width: 100%; }
 .profile-select { width: 100%; min-width: 0; max-width: 100%; }
 .body-metrics-chart { height: 300px; position: relative; }
@@ -492,11 +507,6 @@ onMounted(fetchMetrics);
     white-space: nowrap;
     padding-left: 0.5rem !important;
     padding-right: 0.5rem !important;
-  }
-
-  .bmi-ai-card {
-    position: static !important;
-    margin-top: 0.75rem;
   }
 
   .modal-overlay .p-4 {

@@ -1,69 +1,72 @@
 <template>
-  <div class="container-fluid py-3 h-100 ai-consulting-page animate-fade-in">
-    <div class="row g-0 h-100 shadow-lg rounded-4 overflow-hidden bg-theme-card border border-theme">
-      
-      <div class="col-md-3 border-end border-theme bg-theme-light d-flex flex-column h-100">
-        <div class="p-3 border-bottom border-theme d-flex justify-content-between align-items-center bg-theme-card">
-          <h6 class="fw-bold mb-0 opacity-75 small text-uppercase tracking-wider text-theme-muted">Lịch sử tư vấn</h6>
-          <div class="d-flex gap-1">
-            <button class="btn btn-sm btn-outline-danger border-0 rounded-circle" @click="deleteAllSessions" title="Xóa tất cả">
-              <i class="bi bi-trash-fill"></i>
-            </button>
-            <button class="btn btn-sm btn-outline-primary rounded-pill px-3 shadow-none border-0 hover-bg-theme-light fw-bold" @click="createNewSession">
-              <i class="bi bi-plus-lg me-1"></i> Mới
-            </button>
-          </div>
-        </div>
+  <div class="container-fluid py-2 px-3 ai-consulting-page animate-fade-in">
+    <div class="ai-consulting-container shadow-sm rounded-4 overflow-hidden bg-theme-card border border-theme">
+      <div class="row g-0 h-100">
         
-        <div class="flex-grow-1 overflow-auto p-2 custom-scrollbar">
-          <div v-if="sessions.length === 0" class="text-center py-5 text-theme-muted small px-3 opacity-50">
-            Chưa có đoạn hội thoại nào.
-          </div>
-          <div v-else class="list-group list-group-flush gap-1">
-            <div v-for="s in sessions" :key="s.id" 
-                 class="list-group-item list-group-item-action border border-transparent rounded-3 p-2 session-item px-3 d-flex align-items-center justify-content-between"
-                 :class="{ 'active-session shadow-sm': Number(currentSessionId) === Number(s.id) }"
-                 @click="selectSession(s.id)">
-              <div class="flex-grow-1 overflow-hidden me-2">
-                <div class="fw-medium small text-truncate text-theme-main">{{ s.title }}</div>
-                <small class="text-theme-muted extra-small">{{ formatDateShort(s.date) }}</small>
-              </div>
-              <button class="btn btn-sm text-danger session-delete-btn p-1 opacity-50 hover-opacity-100" @click.stop="deleteSession(s.id)">
-                <i class="bi bi-trash"></i>
+        <div class="col-md-4 col-lg-3 border-end border-theme bg-theme-light ai-sidebar-col d-flex flex-column">
+          <div class="p-3 border-bottom border-theme d-flex justify-content-between align-items-center bg-theme-card flex-shrink-0">
+            <h6 class="fw-bold mb-0 opacity-75 small text-uppercase tracking-wider text-theme-muted">Lịch sử tư vấn</h6>
+            <div class="d-flex gap-1">
+              <button class="btn btn-sm btn-outline-danger border-0 rounded-circle" @click="deleteAllSessions" title="Xóa tất cả">
+                <i class="bi bi-trash-fill"></i>
+              </button>
+              <button class="btn btn-sm btn-outline-primary rounded-pill px-3 shadow-none border-0 hover-bg-theme-light fw-bold" @click="createNewSession">
+                <i class="bi bi-plus-lg me-1"></i> Mới
               </button>
             </div>
           </div>
-        </div>
-      </div>
-
-      
-      <div class="col-md-9 d-flex flex-column h-100 shadow-inner bg-theme-card">
-        
-        <div class="p-3 border-bottom border-theme d-flex align-items-center justify-content-between z-1 bg-theme-card">
-          <div class="d-flex align-items-center gap-3">
-            <div class="bot-icon bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center shadow-sm" style="width: 40px; height: 40px;">
-              <i class="bi bi-robot fs-5"></i>
+          
+          <div class="session-list-scroll flex-grow-1 p-2 custom-scrollbar">
+            <div v-if="sessions.length === 0" class="text-center py-5 text-theme-muted small px-3 opacity-50">
+              Chưa có đoạn hội thoại nào.
             </div>
-            <div>
-              <h6 class="mb-0 fw-bold text-theme-main">Trợ lý Sức khỏe AI</h6>
-              <div class="d-flex align-items-center gap-2">
-                <span class="badge bg-success bg-opacity-10 text-success rounded-pill border border-success-subtle" style="font-size: 0.55rem;">Gemini 2.5 Flash</span>
-                <small class="text-theme-muted extra-small">Tư vấn thông minh</small>
+            <div v-else class="list-group list-group-flush gap-1">
+              <div v-for="s in sessions" :key="s.id" 
+                   class="list-group-item list-group-item-action border border-transparent rounded-3 p-2 session-item px-3 d-flex align-items-center justify-content-between"
+                   :class="{ 'active-session shadow-sm': Number(currentSessionId) === Number(s.id) }"
+                   @click="selectSession(s.id)">
+                <div class="flex-grow-1 overflow-hidden me-2">
+                  <div class="fw-medium small text-truncate text-theme-main">{{ s.title }}</div>
+                  <small class="text-theme-muted extra-small">{{ formatDateShort(s.date) }}</small>
+                </div>
+                <button class="btn btn-sm text-danger session-delete-btn p-1 opacity-50 hover-opacity-100" @click.stop="deleteSession(s.id)">
+                  <i class="bi bi-trash"></i>
+                </button>
               </div>
             </div>
           </div>
-          <div class="d-flex gap-2">
-            <div class="input-group input-group-sm" style="width: 220px;">
-              <span class="input-group-text bg-theme-light border-0 text-theme-muted"><i class="bi bi-person-circle"></i></span>
-              <select class="form-select border-0 bg-theme-light text-theme-main fw-bold small shadow-none" v-model="selectedProfileId">
-                <option v-for="p in profiles" :key="p.id" :value="p.id" class="bg-theme-card">{{ p.fullName }}</option>
-              </select>
-            </div>
-          </div>
         </div>
 
         
-        <div class="flex-grow-1 overflow-auto p-4 bg-chat-pattern custom-scrollbar d-flex flex-column" ref="chatBody">
+        <div class="col-md-8 col-lg-9 ai-chat-col d-flex flex-column shadow-inner bg-theme-card">
+          
+          <div class="p-3 border-bottom border-theme d-flex align-items-center justify-content-between z-1 bg-theme-card flex-shrink-0">
+            <div class="d-flex align-items-center gap-3">
+              <div class="bot-icon bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center shadow-sm" style="width: 40px; height: 40px;">
+                <i class="bi bi-robot fs-5"></i>
+              </div>
+              <div>
+                <h6 class="mb-0 fw-bold text-theme-main">Trợ lý Sức khỏe AI</h6>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="badge bg-success bg-opacity-10 text-success rounded-pill border border-success-subtle" style="font-size: 0.55rem;">RAG 2.0 • OpenAI</span>
+                  <small class="text-theme-muted extra-small">Tư vấn theo hồ sơ & tài liệu nội bộ</small>
+                </div>
+              </div>
+            </div>
+            <div class="d-flex gap-2">
+              <div class="input-group input-group-sm" style="width: 250px;">
+                <span class="input-group-text bg-theme-light border-0 text-theme-muted"><i class="bi bi-person-circle"></i></span>
+                <select class="form-select border-0 bg-theme-light text-theme-main fw-bold small shadow-none" v-model="selectedProfileId">
+                  <option v-for="p in profiles" :key="p.id" :value="p.id" class="bg-theme-card">
+                    {{ p.fullName }} ({{ p.isShared ? 'Chia sẻ: ' + p.profileName : p.profileName }})
+                  </option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          
+          <div class="chat-messages-area flex-grow-1 p-4 bg-chat-pattern custom-scrollbar d-flex flex-column" ref="chatBody">
           
           <div v-if="chatHistory.length === 0" class="m-auto text-center py-5 animate-fade-in" style="max-width: 450px;">
             <div class="welcome-icon mb-4">
@@ -72,38 +75,54 @@
             <h5 class="fw-bold text-theme-main">Bắt đầu trò chuyện cùng AI</h5>
             <p class="text-theme-muted small">Hãy đặt câu hỏi về sức khỏe, chỉ số cơ thể hoặc tìm kiếm lời khuyên từ hồ sơ y tế của bạn.</p>
             <div class="d-flex flex-wrap justify-content-center gap-2 mt-4">
-              <button class="btn btn-outline-theme btn-sm rounded-pill px-3 border border-theme text-theme-main" @click="quickAsk('Hồ sơ của tôi có gì cần lưu ý?')">Phân tích hồ sơ</button>
-              <button class="btn btn-outline-theme btn-sm rounded-pill px-3 border border-theme text-theme-main" @click="quickAsk('Tôi nên ăn gì để tốt cho tim mạch?')">Dinh dưỡng tim mạch</button>
+              <button class="btn btn-outline-theme btn-sm rounded-pill px-3 border border-theme text-theme-main" @click="quickAsk('Hồ sơ sức khỏe của tôi hiện tại có gì cần lưu ý?')">Phân tích hồ sơ</button>
+              <button class="btn btn-outline-theme btn-sm rounded-pill px-3 border border-theme text-theme-main" @click="quickAsk('Các thuốc tôi đang uống cần lưu ý gì về ăn uống và dị ứng?')">Kiểm tra thuốc & dị ứng</button>
+              <button class="btn btn-outline-theme btn-sm rounded-pill px-3 border border-theme text-theme-main" @click="quickAsk('Gợi ý chế độ ăn uống và vận động phù hợp với chỉ số của tôi')">Dinh dưỡng & vận động</button>
+              <button class="btn btn-outline-theme btn-sm rounded-pill px-3 border border-theme text-theme-main" @click="quickAsk('Giải thích các kết quả xét nghiệm gần nhất trong hồ sơ của tôi')">Giải thích xét nghiệm</button>
             </div>
           </div>
 
           <div v-for="(msg, index) in chatHistory" :key="index" 
-               :class="msg.role === 'user' ? 'msg-user-wrapper mb-4 align-self-end' : 'msg-bot-wrapper mb-4 align-self-start w-100'">
+               :class="msg.role === 'user' ? 'msg-user-wrapper mb-4 align-self-end' : 'msg-bot-wrapper mb-4 align-self-start'">
             <div class="d-flex gap-3" :class="{'flex-row-reverse': msg.role === 'user'}">
               <div class="msg-avatar shadow-sm flex-shrink-0" :class="msg.role === 'user' ? 'bg-primary text-white' : 'bg-theme-card border border-theme text-primary'">
                 <i :class="msg.role === 'user' ? 'bi bi-person-fill' : 'bi bi-robot'"></i>
               </div>
-              <div class="msg-bubble-container" :class="{'w-100': msg.role === 'bot'}">
+              <div class="msg-bubble-container">
                 <div class="msg-bubble shadow-sm" :class="msg.role === 'user' ? 'bg-primary text-white' : 'bg-theme-card border border-theme'">
-                  <div class="msg-text text-theme-main" v-html="formatContent(msg.content)"></div>
+                  <div class="msg-text" :class="msg.role === 'user' ? 'text-white' : 'text-theme-main'" v-html="formatContent(msg.content)"></div>
                   
                   
-                  <div v-if="msg.role === 'bot' && (msg.recommendations?.length || msg.warningSigns?.length)" class="mt-3 pt-3 border-top border-theme">
-                    <div v-if="msg.warningSigns?.length" class="mb-3">
-                      <div class="extra-small fw-bold text-danger mb-2 text-uppercase tracking-tighter"><i class="bi bi-exclamation-triangle-fill"></i> Cảnh báo quan trọng</div>
-                      <div class="d-flex flex-wrap gap-2">
-                        <span v-for="sign in msg.warningSigns" :key="sign" class="badge bg-danger-subtle text-danger border border-danger-subtle fw-normal py-1 px-2">
-                          {{ sign }}
-                        </span>
+                  <div v-if="msg.role === 'bot' && (msg.recommendations?.length || msg.warningSigns?.length || msg.sources?.length)" class="mt-3 pt-3 border-top border-theme">
+                    <div v-if="msg.warningSigns?.length" class="ai-warning-box mb-3 p-3 rounded-3">
+                      <div class="ai-warning-title mb-2 text-uppercase">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i> Cảnh báo quan trọng
                       </div>
-                    </div>
-                    <div v-if="msg.recommendations?.length">
-                      <div class="extra-small fw-bold text-success mb-2 text-uppercase tracking-tighter"><i class="bi bi-lightbulb-fill"></i> Gợi ý hành động</div>
-                      <ul class="list-unstyled small mb-0">
-                        <li v-for="rec in msg.recommendations" :key="rec" class="mb-1 d-flex gap-2 text-theme-main">
-                          <i class="bi bi-check2 text-success"></i> <span>{{ rec }}</span>
+                      <ul class="list-unstyled small mb-0 d-flex flex-column gap-2">
+                        <li v-for="(sign, sIdx) in msg.warningSigns" :key="sIdx" class="d-flex align-items-start gap-2 ai-warning-item">
+                          <i class="bi bi-exclamation-circle-fill flex-shrink-0 mt-1"></i>
+                          <span class="ai-item-text">{{ cleanListItem(sign) }}</span>
                         </li>
                       </ul>
+                    </div>
+                    <div v-if="msg.recommendations?.length" class="ai-rec-box p-3 rounded-3" :class="{ 'mb-3': msg.sources?.length }">
+                      <div class="ai-rec-title mb-2 text-uppercase">
+                        <i class="bi bi-lightbulb-fill me-1"></i> Gợi ý hành động
+                      </div>
+                      <ul class="list-unstyled small mb-0 d-flex flex-column gap-2">
+                        <li v-for="(rec, rIdx) in msg.recommendations" :key="rIdx" class="d-flex align-items-start gap-2 text-theme-main">
+                          <i class="bi bi-check2-circle text-success flex-shrink-0 mt-1"></i>
+                          <span class="ai-item-text">{{ cleanListItem(rec) }}</span>
+                        </li>
+                      </ul>
+                    </div>
+                    <div v-if="msg.sources?.length" class="d-flex flex-wrap align-items-center gap-1 pt-1">
+                      <span class="extra-small fw-bold text-theme-muted me-1">
+                        <i class="bi bi-journal-medical text-primary me-1"></i>Nguồn tài liệu:
+                      </span>
+                      <span v-for="(src, srcIdx) in msg.sources" :key="srcIdx" class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle rounded-pill fw-normal">
+                        {{ src }}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -120,26 +139,27 @@
               </div>
             </div>
           </div>
-        </div>
+          </div>
 
-        
-        <div class="p-3 border-top border-theme chat-input-section bg-theme-card">
-          <div class="mx-auto" style="max-width: 800px;">
-            <div class="input-container d-flex align-items-end gap-2 p-2 bg-theme-light rounded-4 border border-theme shadow-sm focus-within-primary">
-              <textarea class="form-control border-0 bg-transparent text-theme-main shadow-none custom-scrollbar py-2" 
-                        v-model="userQuestion" @keydown.enter.prevent="askAi"
-                        rows="1" @input="autoResize" ref="textareaRef"
-                        placeholder="Hỏi bất cứ điều gì về sức khỏe..."></textarea>
-              <button class="btn btn-primary rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" 
-                      style="width: 36px; height: 36px;" @click="askAi" :disabled="!userQuestion.trim() || isTyping">
-                <i class="bi bi-arrow-up-short fs-4" v-if="!isTyping"></i>
-                <span v-else class="spinner-border spinner-border-sm"></span>
-              </button>
-            </div>
-            <div class="text-center mt-2">
-              <small class="text-theme-muted" style="font-size: 0.65rem;">
-                AI không thay thế bác sĩ chuyên khoa. Nhấn <strong>Enter</strong> để gửi.
-              </small>
+          
+          <div class="p-3 border-top border-theme chat-input-section bg-theme-card flex-shrink-0">
+            <div class="mx-auto" style="max-width: 800px;">
+              <div class="input-container d-flex align-items-end gap-2 p-2 bg-theme-light rounded-4 border border-theme shadow-sm focus-within-primary">
+                <textarea class="form-control border-0 bg-transparent text-theme-main shadow-none custom-scrollbar py-2" 
+                          v-model="userQuestion" @keydown.enter.exact.prevent="askAi"
+                          rows="1" @input="autoResize" ref="textareaRef"
+                          placeholder="Hỏi bất cứ điều gì về sức khỏe... (Shift + Enter để xuống dòng)"></textarea>
+                <button class="btn btn-primary rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" 
+                        style="width: 36px; height: 36px;" @click="askAi" :disabled="!userQuestion.trim() || isTyping">
+                  <i class="bi bi-arrow-up-short fs-4" v-if="!isTyping"></i>
+                  <span v-else class="spinner-border spinner-border-sm"></span>
+                </button>
+              </div>
+              <div class="text-center mt-2">
+                <small class="text-theme-muted" style="font-size: 0.65rem;">
+                  AI không thay thế bác sĩ chuyên khoa. Nhấn <strong>Enter</strong> để gửi.
+                </small>
+              </div>
             </div>
           </div>
         </div>
@@ -149,10 +169,12 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, nextTick, computed } from 'vue';
+import { ref, onMounted, nextTick, computed, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import axios from 'axios';
 import { toast } from '@/utils/toast';
 
+const route = useRoute();
 const userQuestion = ref('');
 const isTyping = ref(false);
 const chatHistory = ref([]);
@@ -163,17 +185,31 @@ const currentSessionId = ref(null);
 const profiles = ref([]);
 const selectedProfileId = ref(null);
 
-const isDarkMode = computed(() => document.documentElement.getAttribute('data-bs-theme') === 'dark');
 
 const autoResize = () => {
   const el = textareaRef.value;
+  if (!el) return;
   el.style.height = 'auto';
   el.style.height = (el.scrollHeight > 150 ? 150 : el.scrollHeight) + 'px';
 };
 
 const formatContent = (text) => {
   if (!text) return '';
-  return text.replace(/\n/g, '<br/>');
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|\n)\s*[\*\-]\s+/g, '$1• ')
+    .replace(/\n/g, '<br/>');
+};
+
+const cleanListItem = (text) => {
+  if (!text) return '';
+  return String(text)
+    .replace(/\*\*/g, '')
+    .replace(/^\s*[\*\-•]+\s+/, '')
+    .trim();
 };
 
 const formatDateShort = (dateStr) => {
@@ -183,10 +219,18 @@ const formatDateShort = (dateStr) => {
 };
 
 const scrollToBottom = () => {
-  if (chatBody.value) {
-    chatBody.value.scrollTop = chatBody.value.scrollHeight;
-  }
+  nextTick(() => {
+    if (chatBody.value) {
+      chatBody.value.scrollTop = chatBody.value.scrollHeight;
+    }
+  });
 };
+
+watch(() => route.query.sessionId, async (newSessionId) => {
+  if (newSessionId && Number(newSessionId) !== Number(currentSessionId.value)) {
+    await selectSession(Number(newSessionId));
+  }
+});
 
 const fetchInitialData = async () => {
   try {
@@ -194,13 +238,22 @@ const fetchInitialData = async () => {
       axios.get('/api/user-profile/list'),
       axios.get('/api/community/chat-sessions')
     ]);
-    profiles.value = profRes.data.myProfiles || [];
-    if (profiles.value.length > 0) selectedProfileId.value = profiles.value[0].id;
+    const myProfs = (profRes.data.myProfiles || []).map(p => ({ ...p, isShared: false }));
+    const sharedProfs = (profRes.data.sharedProfiles || []).map(p => ({ ...p, isShared: true }));
+    profiles.value = [...myProfs, ...sharedProfs];
+
+    if (route.query.profileId) {
+      selectedProfileId.value = Number(route.query.profileId);
+    } else if (profiles.value.length > 0) {
+      selectedProfileId.value = profiles.value[0].id;
+    }
+
     sessions.value = sessionRes.data || [];
 
-    // Tự động mở phiên gần nhất nếu có lịch sử và chưa chọn phiên nào
-    if (sessions.value.length > 0 && !currentSessionId.value) {
-      await selectSession(sessions.value[0].id);
+    if (route.query.sessionId) {
+      await selectSession(Number(route.query.sessionId));
+    } else {
+      createNewSession();
     }
   } catch (err) { console.error(err); }
 };
@@ -219,6 +272,7 @@ const selectSession = async (id) => {
       content: m.content,
       recommendations: m.recommendations || [],
       warningSigns: m.warningSigns || [],
+      sources: m.sources || [],
       time: formatDateShort(m.date)
     }));
     nextTick(scrollToBottom);
@@ -276,6 +330,7 @@ const askAi = async () => {
       content: data.answer,
       recommendations: data.recommendations || [],
       warningSigns: data.warningSigns || [],
+      sources: data.sources || [],
       time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
     });
   } catch (err) {
@@ -303,7 +358,40 @@ onMounted(fetchInitialData);
 </script>
 
 <style scoped>
-.ai-consulting-page { height: calc(100vh - 100px); min-height: 600px; }
+.ai-consulting-page {
+  height: calc(100dvh - 85px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ai-consulting-container {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.row.g-0.h-100 {
+  height: 100% !important;
+  min-height: 0;
+  flex-wrap: nowrap;
+}
+.ai-sidebar-col,
+.ai-chat-col {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.session-list-scroll,
+.chat-messages-area {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
 .bg-chat-pattern { background-color: var(--bg-card); background-image: radial-gradient(var(--border-color) 0.5px, transparent 0.5px); background-size: 20px 20px; }
 .shadow-inner { box-shadow: inset 5px 0 10px -5px rgba(0,0,0,0.02); }
 
@@ -315,19 +403,80 @@ onMounted(fetchInitialData);
 .session-delete-btn:hover { opacity: 1 !important; color: #dc3545 !important; }
 
 
+.msg-user-wrapper,
+.msg-bot-wrapper {
+  max-width: 100%;
+  min-width: 0;
+}
 .msg-avatar { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1rem; }
-.msg-bubble-container { max-width: 85%; }
+.msg-bubble-container {
+  max-width: 85%;
+  min-width: 0;
+}
 .msg-bubble { 
   padding: 12px 18px; 
   border-radius: 18px; 
   font-size: 0.95rem; 
   line-height: 1.6;
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
   word-wrap: break-word;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.msg-text {
+  white-space: normal;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 .msg-user-wrapper .msg-bubble { border-top-right-radius: 4px; }
 .msg-bot-wrapper .msg-bubble { border-top-left-radius: 4px; }
+
+.ai-warning-box {
+  background-color: rgba(220, 53, 69, 0.08);
+  border: 1px solid rgba(220, 53, 69, 0.25);
+  max-width: 100%;
+  min-width: 0;
+}
+.ai-warning-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #dc3545 !important;
+  letter-spacing: 0.02em;
+}
+.ai-warning-item {
+  color: #dc3545;
+  line-height: 1.5;
+  min-width: 0;
+}
+[data-bs-theme="dark"] .ai-warning-title,
+[data-bs-theme="dark"] .ai-warning-item {
+  color: #f87171 !important;
+}
+
+.ai-rec-box {
+  background-color: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  max-width: 100%;
+  min-width: 0;
+}
+.ai-rec-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #10b981 !important;
+  letter-spacing: 0.02em;
+}
+.ai-item-text {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.5;
+}
 
 
 .chat-input-section { position: relative; }
@@ -343,7 +492,7 @@ textarea { max-height: 150px; overflow-y: auto; scrollbar-width: none; }
 .animate-fade-in { animation: fadeIn 0.5s ease-out; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
-.custom-scrollbar::-webkit-scrollbar { width: 4px; }
+.custom-scrollbar::-webkit-scrollbar { width: 6px; }
 .custom-scrollbar::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 10px; }
 .z-1 { z-index: 1; }
 .btn-outline-theme:hover { background-color: var(--hover-bg); }
@@ -351,24 +500,27 @@ textarea { max-height: 150px; overflow-y: auto; scrollbar-width: none; }
 
 @media (max-width: 767.98px) {
   .ai-consulting-page {
-    height: auto !important;
-    min-height: calc(100dvh - 120px);
-    padding: 0.6rem !important;
+    height: calc(100dvh - 75px);
+    padding: 0.4rem !important;
   }
 
-  .ai-consulting-page > .row {
-    height: auto !important;
-    min-height: calc(100dvh - 140px);
+  .row.g-0.h-100 {
+    flex-wrap: wrap;
+    flex-direction: column;
   }
 
-  .ai-consulting-page .col-md-3 {
-    max-height: 220px;
+  .ai-sidebar-col {
+    height: auto;
+    max-height: 180px;
+    flex-shrink: 0;
     border-right: 0 !important;
     border-bottom: 1px solid var(--border-color);
   }
 
-  .ai-consulting-page .col-md-9 {
-    min-height: 58vh;
+  .ai-chat-col {
+    flex: 1;
+    height: auto;
+    min-height: 0;
   }
 
   .ai-consulting-page .p-4 {

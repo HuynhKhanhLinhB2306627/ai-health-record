@@ -45,6 +45,9 @@
               <h5 class="card-title fw-bold text-theme-main mb-1 text-truncate">{{ profile.fullName }}</h5>
               <p class="text-theme-muted small mb-3 text-truncate"><i class="bi bi-tag me-1"></i> {{ profile.profileName }}</p>
               <div class="d-flex gap-2 flex-wrap mb-4">
+                <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25" v-if="profile.bloodType">
+                  <i class="bi bi-droplet-fill me-1"></i>Nhóm máu {{ profile.bloodType }}
+                </span>
                 <span class="badge bg-theme-light text-theme-main border border-theme">{{ profile.gender || 'Chưa rõ' }}</span>
                 <span class="badge bg-theme-light text-theme-main border border-theme">{{ formatDate(profile.dob) }}</span>
               </div>
@@ -73,7 +76,12 @@
                 </div>
                 <div class="overflow-hidden min-width-0 flex-grow-1">
                   <h5 class="card-title fw-bold text-theme-main mb-1 text-truncate">{{ shared.fullName }}</h5>
-                  <p class="text-theme-muted small mb-0 text-truncate">Chủ sở hữu: {{ shared.ownerName }}</p>
+                  <div class="d-flex align-items-center gap-2">
+                    <p class="text-theme-muted small mb-0 text-truncate">Chủ sở hữu: {{ shared.ownerName }}</p>
+                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25" v-if="shared.bloodType">
+                      <i class="bi bi-droplet-fill me-1"></i>Nhóm máu {{ shared.bloodType }}
+                    </span>
+                  </div>
                 </div>
               </div>
               <div class="bg-theme-light p-3 rounded-3 mb-3 border border-theme">
@@ -353,5 +361,4 @@ onMounted(fetchData);
 .animate-fade-in { animation: fadeIn 0.5s ease-out; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 .border-dashed { border-style: dashed !important; }
-.extra-small { font-size: 0.65rem; }
 </style>

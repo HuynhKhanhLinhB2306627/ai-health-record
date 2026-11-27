@@ -1,10 +1,7 @@
 <template>
   <div class="home-page" :class="{ 'dark-mode': isDarkMode }">
-    
 
-
-
-    <header class="home-header" :class="{ 'scrolled': isScrolled }">
+<header class="home-header" :class="{ 'scrolled': isScrolled }">
       <div class="container">
         <nav class="navbar navbar-expand-lg py-3">
           <router-link to="/home" class="navbar-brand d-flex align-items-center">
@@ -55,11 +52,7 @@
       </div>
     </header>
 
-    
-
-
-
-    <section class="hero-section position-relative overflow-hidden">
+<section class="hero-section position-relative overflow-hidden">
       <div class="carousel-container">
         
         <div class="carousel-slides" :style="{ transform: `translateX(-${currentSlide * 100}%)` }">
@@ -127,11 +120,7 @@
       </div>
     </section>
 
-    
-
-
-
-    <section class="stats-section py-4 bg-theme-card border-bottom border-theme">
+<section class="stats-section py-4 bg-theme-card border-bottom border-theme">
       <div class="container">
         <div class="row g-4 text-center">
           <div class="col-6 col-md-3" v-for="stat in quickStats" :key="stat.label">
@@ -147,11 +136,7 @@
       </div>
     </section>
 
-    
-
-
-
-    <section id="features" class="features-section py-5 bg-theme-light">
+<section id="features" class="features-section py-5 bg-theme-light">
       <div class="container">
         <div class="text-center mb-5">
           <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-2 rounded-pill mb-3">
@@ -382,11 +367,7 @@
       </div>
     </section>
 
-    
-
-
-
-    <section id="ai" class="ai-section py-5 position-relative overflow-hidden">
+<section id="ai" class="ai-section py-5 position-relative overflow-hidden">
       <div class="ai-bg-pattern"></div>
       <div class="container position-relative z-1">
         <div class="row align-items-center g-5">
@@ -478,11 +459,7 @@
       </div>
     </section>
 
-    
-
-
-
-    <section class="community-section py-5 bg-theme-light">
+<section class="community-section py-5 bg-theme-light">
       <div class="container">
         <div class="row align-items-center g-5">
           
@@ -601,11 +578,7 @@
       </div>
     </section>
 
-    
-
-
-
-    <section class="how-it-works-section py-5 bg-theme-light">
+<section class="how-it-works-section py-5 bg-theme-light">
       <div class="container">
         <div class="text-center mb-5">
           <span class="badge bg-success bg-opacity-10 text-success px-3 py-2 rounded-pill mb-3">
@@ -634,11 +607,7 @@
       </div>
     </section>
 
-    
-
-
-
-    <section id="about" class="trust-section py-5 bg-theme-card">
+<section id="about" class="trust-section py-5 bg-theme-card">
       <div class="container">
         <div class="row align-items-center g-5">
           <div class="col-lg-5">
@@ -702,11 +671,7 @@
       </div>
     </section>
 
-    
-
-
-
-    <section class="cta-section py-5 bg-primary position-relative overflow-hidden">
+<section class="cta-section py-5 bg-primary position-relative overflow-hidden">
       <div class="cta-pattern"></div>
       <div class="container position-relative z-1 text-center">
         
@@ -747,11 +712,7 @@
       </div>
     </section>
 
-    
-
-
-
-    <footer class="home-footer py-5">
+<footer class="home-footer py-5">
       <div class="container">
         <div class="row g-4 footer-top pb-4">
           <div class="col-lg-5">
@@ -809,15 +770,8 @@
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useAuthStore } from '../stores/auth';
 
-
-
-
 const authStore = useAuthStore();
 const isAuthenticated = computed(() => authStore.isAuthenticated);
-
-
-
-
 
 const isDarkMode = ref(false);
 const isScrolled = ref(false);
@@ -853,10 +807,6 @@ const applyTheme = () => {
 const handleScroll = () => {
   isScrolled.value = window.scrollY > 50;
 };
-
-
-
-
 
 const currentSlide = ref(0);
 let autoSlideInterval = null;
@@ -934,10 +884,6 @@ const stopAutoSlide = () => {
   }
 };
 
-
-
-
-
 const quickStats = [
   { icon: 'bi bi-shield-lock-fill', value: 'JWT', label: 'Xác thực phiên', color: '#0d6efd' },
   { icon: 'bi bi-file-earmark-medical-fill', value: 'Hồ sơ', label: 'Tài liệu sức khỏe', color: '#198754' },
@@ -963,10 +909,6 @@ const howItWorks = [
   }
 ];
 
-
-
-
-
 onMounted(() => {
   initTheme();
   startAutoSlide();
@@ -980,9 +922,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-
-
-
 
 .home-header {
   position: fixed;
@@ -1117,10 +1056,6 @@ onUnmounted(() => {
     justify-content: center;
   }
 }
-
-
-
-
 
 .hero-section {
   position: relative;
@@ -1311,10 +1246,6 @@ onUnmounted(() => {
   to { opacity: 1; transform: translateY(0); }
 }
 
-
-
-
-
 .stat-icon {
   font-size: 2rem;
 }
@@ -1322,10 +1253,6 @@ onUnmounted(() => {
 .stat-value {
   font-size: 1.5rem;
 }
-
-
-
-
 
 .feature-card {
   transition: all 0.3s ease;
@@ -1391,10 +1318,6 @@ onUnmounted(() => {
   background-color: #6f42c1;
   color: white;
 }
-
-
-
-
 
 .ai-section {
   background: linear-gradient(135deg, var(--primary-color, #0d6efd) 0%, var(--info-color, #06b6d4) 100%);
@@ -1481,10 +1404,6 @@ onUnmounted(() => {
   50% { transform: translateY(-15px); }
 }
 
-
-
-
-
 .step-number {
   width: 40px;
   height: 40px;
@@ -1501,10 +1420,6 @@ onUnmounted(() => {
 .step-icon {
   font-size: 2.5rem;
 }
-
-
-
-
 
 .community-icon {
   min-width: 48px;
@@ -1542,10 +1457,6 @@ onUnmounted(() => {
   }
 }
 
-
-
-
-
 .cta-pattern {
   position: absolute;
   top: 0;
@@ -1557,10 +1468,6 @@ onUnmounted(() => {
     radial-gradient(circle at 90% 80%, rgba(255,255,255,0.1) 0%, transparent 40%);
   pointer-events: none;
 }
-
-
-
-
 
 .hover-lift {
   transition: transform 0.3s ease, box-shadow 0.3s ease;
@@ -1577,12 +1484,6 @@ onUnmounted(() => {
 }
 
 .z-1 { z-index: 1; }
-.z-2 { z-index: 2; }
-.z-3 { z-index: 3; }
-
-
-
-
 
 .bg-theme-card {
   background-color: var(--bg-card, #ffffff);
@@ -1603,10 +1504,6 @@ onUnmounted(() => {
 .border-theme {
   border-color: var(--border-color, #dee2e6) !important;
 }
-
-
-
-
 
 @media (max-width: 991.98px) {
   .hero-section,
@@ -1744,11 +1641,6 @@ onUnmounted(() => {
   }
 }
 
-
-
-
-
-
 [data-bs-theme="dark"] .home-header.scrolled {
   background: rgba(30, 41, 59, 0.95);
 }
@@ -1808,10 +1700,6 @@ onUnmounted(() => {
 [data-bs-theme="dark"] .trust-section {
   background-color: var(--bg-main, #0f172a);
 }
-
-
-
-
 
 .home-footer {
   background: linear-gradient(180deg, var(--bg-card, #ffffff) 0%, var(--bg-main, #f1f5f9) 100%);

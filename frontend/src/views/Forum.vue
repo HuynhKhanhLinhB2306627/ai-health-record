@@ -3,10 +3,42 @@
     
     <div class="d-lg-none bg-theme-card border-bottom border-theme sticky-top z-3 p-2 px-3">
       <div class="d-flex justify-content-between align-items-center">
-        <h5 class="fw-bold text-primary mb-0">Cộng đồng</h5>
-        <button class="btn btn-light bg-theme-light text-theme-main border-theme rounded-circle" @click="showMobileMenu = !showMobileMenu">
+        <h5 class="fw-bold text-primary mb-0"><i class="bi bi-chat-heart-fill me-1.5"></i>Cộng đồng</h5>
+        <button class="btn btn-light bg-theme-light text-theme-main border-theme rounded-circle" @click="showMobileMenu = true">
           <i class="bi bi-list fs-4"></i>
         </button>
+      </div>
+    </div>
+
+    <!-- Mobile Drawer Menu -->
+    <div v-if="showMobileMenu" class="modal-overlay d-lg-none d-flex" @click.self="showMobileMenu = false">
+      <div class="bg-theme-card p-4 h-100 shadow-lg border-end border-theme overflow-auto custom-scrollbar" style="width: 280px; max-width: 80vw;">
+        <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-theme">
+          <h6 class="fw-bold mb-0 text-theme-main">Menu Cộng đồng</h6>
+          <button class="btn-close" :class="{'btn-close-white': isDarkMode}" @click="showMobileMenu = false"></button>
+        </div>
+        
+        <div class="d-flex flex-column gap-1 mb-4">
+          <button class="menu-item text-theme-main text-start w-100" :class="{ active: activeCategory === 0 && !viewingSaved }" @click="viewAllPosts(); showMobileMenu = false;">
+            <i class="bi bi-house-door-fill text-primary me-2"></i> <span>Bảng tin sức khỏe</span>
+          </button>
+          <button class="menu-item text-theme-main text-start w-100" :class="{ active: viewingSaved }" @click="fetchSavedPosts(); showMobileMenu = false;">
+            <i class="bi bi-bookmark-fill text-warning me-2"></i> <span>Mục đã lưu</span>
+          </button>
+          <button class="menu-item text-theme-main text-start w-100" :class="{ active: activeCategory === 999 && !viewingSaved }" @click="filterByCategory(999); showMobileMenu = false;">
+            <i class="bi bi-person-fill-lock text-info me-2"></i> <span>Chỉ mình tôi</span>
+          </button>
+        </div>
+        
+        <h6 class="text-uppercase small fw-bold text-theme-muted tracking-wider mb-2">Chủ đề sức khỏe</h6>
+        <div class="d-flex flex-column gap-1">
+          <button v-for="cat in categories" :key="cat.id" 
+                  class="menu-item text-theme-main text-start w-100" :class="{ active: activeCategory === cat.id && !viewingSaved }" 
+                  @click="filterByCategory(cat.id); showMobileMenu = false;">
+            <div class="cat-icon-circle bg-theme-light text-theme-muted me-2">{{ cat.name.charAt(0) }}</div>
+            <span>{{ cat.name }}</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -50,6 +82,35 @@
         
         <div class="col-xl-6 col-lg-7 col-md-10">
           
+          <!-- Banner Miễn trừ trách nhiệm y tế -->
+          <div v-if="showDisclaimer" class="alert bg-primary bg-opacity-10 border border-primary border-opacity-25 rounded-4 p-3 mb-3 d-flex align-items-start gap-3 shadow-sm">
+            <div class="text-primary fs-4 flex-shrink-0 mt-0.5">
+              <i class="bi bi-shield-check"></i>
+            </div>
+            <div class="flex-grow-1 min-width-0">
+              <div class="fw-bold text-primary small mb-0.5">Miễn trừ trách nhiệm y tế</div>
+              <div class="text-theme-muted extra-small" style="line-height: 1.5;">
+                Thông tin chia sẻ và thảo luận trên cộng đồng mang tính chất tham khảo kinh nghiệm, không thay thế cho chẩn đoán, tư vấn chuyên môn hoặc phác đồ điều trị của bác sĩ chuyên khoa.
+              </div>
+            </div>
+            <button type="button" class="btn-close" :class="{'btn-close-white': isDarkMode}" @click="showDisclaimer = false" title="Đóng"></button>
+          </div>
+
+          <!-- Thanh tìm kiếm bài viết -->
+          <div class="input-group bg-theme-card border border-theme shadow-sm rounded-pill px-3 py-1 mb-3">
+            <span class="input-group-text bg-transparent border-0 text-theme-muted p-0 pe-2"><i class="bi bi-search"></i></span>
+            <input 
+              type="text" 
+              class="form-control bg-transparent text-theme-main border-0 shadow-none p-0" 
+              v-model="searchQuery" 
+              placeholder="Tìm kiếm bài viết trên cộng đồng..."
+              @input="onSearchInput"
+            >
+            <button v-if="searchQuery" class="btn bg-transparent border-0 text-theme-muted p-0 ps-2" @click="clearSearch">
+              <i class="bi bi-x-circle-fill"></i>
+            </button>
+          </div>
+          
           <div class="card bg-theme-card border border-theme shadow-sm rounded-4 mb-4 p-3 create-post-card" v-if="!viewingSaved">
             <div class="d-flex align-items-center gap-3 px-2">
               <img :src="`https://ui-avatars.com/api/?name=${userName}&background=0d6efd&color=fff&bold=true`" class="rounded-circle border border-2 border-theme shadow-sm" width="42" height="42">
@@ -91,15 +152,26 @@
               <div class="p-3 pb-2 d-flex justify-content-between align-items-center">
                 <div class="d-flex align-items-center gap-2">
                   <div class="position-relative flex-shrink-0">
-                    <img :src="`https://ui-avatars.com/api/?name=${post.author}&background=random&color=fff&bold=true`" class="rounded-circle border border-theme" width="44" height="42">
-                    <div class="active-dot border border-theme"></div>
+                    <div v-if="post.isAnonymous" class="rounded-circle bg-secondary bg-opacity-25 text-secondary d-flex align-items-center justify-content-center border border-theme" style="width: 44px; height: 42px;">
+                      <i class="bi bi-incognito fs-5"></i>
+                    </div>
+                    <img v-else :src="`https://ui-avatars.com/api/?name=${post.author}&background=random&color=fff&bold=true`" class="rounded-circle border border-theme" width="44" height="42">
+                    <div v-if="!post.isAnonymous" class="active-dot border border-theme"></div>
                   </div>
-                    <div class="min-width-0 flex-grow-1">
-                    <h6 class="mb-0 fw-bold d-flex align-items-center gap-2 text-theme-main">
-                      <span class="text-truncate" style="max-width: 150px;">{{ post.author }}</span>
-                      <i class="bi bi-patch-check-fill text-primary flex-shrink-0" style="font-size: 0.8rem;"></i>
-                      <button v-if="post.authorId !== currentUserId" 
-                              class="btn btn-sm btn-light bg-theme-light text-primary border-theme rounded-pill px-2 py-0 flex-shrink-0" 
+                  <div class="min-width-0 flex-grow-1">
+                    <h6 class="mb-0 fw-bold d-flex align-items-center gap-1.5 flex-wrap text-theme-main">
+                      <span class="text-truncate" style="max-width: 160px;">{{ post.author }}</span>
+
+                      <!-- Nhận diện vai trò / Ẩn danh -->
+                      <span v-if="post.isAnonymous" class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 rounded-pill extra-small px-2 py-0.5">
+                        <i class="bi bi-incognito me-1"></i>Ẩn danh
+                      </span>
+                      <span v-else-if="post.authorRole === 'DOCTOR'" class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill extra-small px-2 py-0.5">
+                        <i class="bi bi-patch-check-fill me-1"></i>Bác sĩ
+                      </span>
+
+                      <button v-if="!post.isAnonymous && post.authorId && post.authorId !== currentUserId" 
+                              class="btn btn-sm btn-light bg-theme-light text-primary border-theme rounded-pill px-2 py-0 flex-shrink-0 ms-1" 
                               style="font-size: 0.7rem; font-weight: 700;"
                               @click.stop="startChatWithAuthor(post)" 
                               title="Nhắn tin cho người đăng">
@@ -126,6 +198,7 @@
                     <i class="bi bi-three-dots fs-5"></i>
                   </button>
                   <ul class="dropdown-menu dropdown-menu-end shadow-lg border border-theme p-2 rounded-3 bg-theme-card">
+                    <li><button class="dropdown-item rounded-2 text-theme-main" @click="sharePost(post)"><i class="bi bi-share me-2 text-primary"></i> Chia sẻ liên kết</button></li>
                     <li><button class="dropdown-item rounded-2 text-theme-main" @click="toggleSave(post)"><i :class="post.isSaved ? 'bi-bookmark-fill text-warning' : 'bi-bookmark'"></i> {{ post.isSaved ? 'Bỏ lưu' : 'Lưu bài viết' }}</button></li>
                     <template v-if="post.authorId === currentUserId">
                       <li><button class="dropdown-item rounded-2 text-theme-main" @click="openEditModal(post)"><i class="bi bi-pencil-square me-2 text-primary"></i> Sửa bài</button></li>
@@ -182,7 +255,7 @@
                 <button class="flex-fill btn-interaction text-theme-muted" @click="openPostDetail(post)">
                   <i class="bi bi-chat-square-text"></i> Bình luận
                 </button>
-                <button class="flex-fill btn-interaction text-theme-muted">
+                <button class="flex-fill btn-interaction text-theme-muted" @click="sharePost(post)">
                   <i class="bi bi-share"></i> Chia sẻ
                 </button>
               </div>
@@ -198,10 +271,10 @@
                 <i class="bi bi-graph-up-arrow text-danger"></i> Xu hướng sức khỏe
               </h6>
               <div class="d-flex flex-wrap gap-2">
-                <span class="trending-tag bg-theme-light text-theme-main border border-theme">#DinhDuongThanhDam</span>
-                <span class="trending-tag bg-theme-light text-theme-main border border-theme">#BaiTapTimMach</span>
-                <span class="trending-tag bg-theme-light text-theme-main border border-theme">#YogaGiamCangThang</span>
-                <span class="trending-tag bg-theme-light text-theme-main border border-theme">#MeoNguNgon</span>
+                <span class="trending-tag bg-theme-light text-theme-main border border-theme cursor-pointer" @click="filterByTag('#DinhDuongThanhDam')">#DinhDuongThanhDam</span>
+                <span class="trending-tag bg-theme-light text-theme-main border border-theme cursor-pointer" @click="filterByTag('#BaiTapTimMach')">#BaiTapTimMach</span>
+                <span class="trending-tag bg-theme-light text-theme-main border border-theme cursor-pointer" @click="filterByTag('#YogaGiamCangThang')">#YogaGiamCangThang</span>
+                <span class="trending-tag bg-theme-light text-theme-main border border-theme cursor-pointer" @click="filterByTag('#MeoNguNgon')">#MeoNguNgon</span>
               </div>
             </div>
 
@@ -275,6 +348,20 @@
             </button>
           </div>
 
+          <!-- Tùy chọn Đăng bài ẩn danh -->
+          <div class="p-2.5 mb-3 bg-theme-light rounded-3 border border-theme d-flex align-items-center justify-content-between">
+            <div>
+              <label class="form-check-label fw-bold small text-theme-main d-flex align-items-center gap-1.5 mb-0" for="anonymousCheck">
+                <i class="bi bi-incognito text-secondary fs-5"></i>
+                Đăng bài ẩn danh
+              </label>
+              <div class="extra-small text-theme-muted mt-0.5">Tên và ảnh đại diện của bạn sẽ được ẩn đối với cộng đồng để bảo vệ quyền riêng tư.</div>
+            </div>
+            <div class="form-check form-switch m-0 ms-2">
+              <input class="form-check-input" type="checkbox" id="anonymousCheck" v-model="newPost.isAnonymous" role="switch" style="cursor: pointer; width: 2.2em; height: 1.2em;">
+            </div>
+          </div>
+
           <select v-model="newPost.categoryId" class="form-select border border-theme bg-theme-light rounded-3 mb-3 fw-bold text-primary shadow-sm">
             <option :value="null" disabled>-- Chọn chủ đề bài viết --</option>
             <option v-for="cat in categories" :key="cat.id" :value="cat.id" class="bg-theme-card">{{ cat.name }}</option>
@@ -331,11 +418,15 @@
           
           <div class="col-lg d-flex flex-column bg-theme-card h-100 overflow-hidden">
             <div class="p-3 border-bottom border-theme d-flex align-items-center gap-3">
-              <img :src="`https://ui-avatars.com/api/?name=${selectedPost.author}&background=random&color=fff&bold=true`" class="rounded-circle border border-theme flex-shrink-0" width="40" height="40">
+              <div v-if="selectedPost.isAnonymous" class="rounded-circle bg-secondary bg-opacity-25 text-secondary d-flex align-items-center justify-content-center border border-theme flex-shrink-0" style="width: 40px; height: 40px;">
+                <i class="bi bi-incognito fs-5"></i>
+              </div>
+              <img v-else :src="`https://ui-avatars.com/api/?name=${selectedPost.author}&background=random&color=fff&bold=true`" class="rounded-circle border border-theme flex-shrink-0" width="40" height="40">
               <div class="min-width-0 flex-grow-1">
-                <h6 class="mb-0 fw-bold text-theme-main d-flex align-items-center gap-1">
+                <h6 class="mb-0 fw-bold text-theme-main d-flex align-items-center gap-1.5 flex-wrap">
                   <span class="text-truncate" style="max-width: 200px;">{{ selectedPost.author }}</span>
-                  <i class="bi bi-patch-check-fill text-primary small flex-shrink-0"></i>
+                  <span v-if="selectedPost.isAnonymous" class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 rounded-pill extra-small px-2 py-0.5">Ẩn danh</span>
+                  <span v-else-if="selectedPost.authorRole === 'DOCTOR'" class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill extra-small px-2 py-0.5">Bác sĩ</span>
                 </h6>
                 <div class="text-theme-muted extra-small text-truncate">
                   {{ selectedPost.date }} • {{ selectedPost.category }} •
@@ -375,7 +466,15 @@
                   <div class="flex-grow-1">
                     <div class="comment-bubble bg-theme-card border border-theme shadow-sm">
                       <div class="d-flex justify-content-between align-items-start gap-2">
-                        <div class="fw-bold small text-theme-main text-truncate" style="max-width: 150px;">{{ cmt.authorName }}</div>
+                        <div class="d-flex align-items-center gap-1.5 flex-wrap">
+                          <span class="fw-bold small text-theme-main text-truncate" style="max-width: 140px;">{{ cmt.authorName }}</span>
+                          <span v-if="cmt.isPostAuthor" class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 extra-small py-0.5 px-1.5">
+                            Tác giả
+                          </span>
+                          <span v-else-if="cmt.authorRole === 'DOCTOR'" class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 extra-small py-0.5 px-1.5">
+                            Bác sĩ
+                          </span>
+                        </div>
                         <button v-if="cmt.authorId === currentUserId" 
                                 class="btn btn-sm btn-link text-danger p-0 flex-shrink-0" 
                                 @click="handleDeleteComment(cmt.id)" 
@@ -396,7 +495,15 @@
                         <img :src="`https://ui-avatars.com/api/?name=${reply.authorName}&background=random&color=fff&bold=true`" class="rounded-circle border border-theme flex-shrink-0" width="24" height="24">
                         <div class="comment-bubble bg-theme-card border border-theme shadow-sm py-1 px-2 flex-grow-1 min-width-0">
                           <div class="d-flex justify-content-between align-items-start gap-2">
-                            <span class="fw-bold extra-small text-theme-main text-truncate" style="max-width: 120px;">{{ reply.authorName }}</span>
+                            <div class="d-flex align-items-center gap-1.5 flex-wrap">
+                              <span class="fw-bold extra-small text-theme-main text-truncate" style="max-width: 120px;">{{ reply.authorName }}</span>
+                              <span v-if="reply.isPostAuthor" class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 extra-small py-0.2 px-1">
+                                Tác giả
+                              </span>
+                              <span v-else-if="reply.authorRole === 'DOCTOR'" class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 extra-small py-0.2 px-1">
+                                Bác sĩ
+                              </span>
+                            </div>
                             <button v-if="reply.authorId === currentUserId" 
                                     class="btn btn-sm btn-link text-danger p-0 flex-shrink-0" 
                                     @click="handleDeleteComment(reply.id)" 
@@ -501,13 +608,17 @@ const isEditMode = ref(false);
 const editingPostId = ref(null);
 const removeImageOnEdit = ref(false);
 
+const searchQuery = ref('');
+const showDisclaimer = ref(true);
+
 const newPost = reactive({ 
   title: '', 
   content: '', 
   categoryId: null, 
   image: null, 
   imagePreview: null,
-  isPublic: true 
+  isPublic: true,
+  isAnonymous: false
 });
 
 const isDarkMode = computed(() => document.documentElement.getAttribute('data-bs-theme') === 'dark');
@@ -545,7 +656,7 @@ const fetchCategories = async () => {
   } catch (err) { console.error("Lỗi tải danh mục:", err); }
 };
 
-const fetchPosts = async (catId = 0) => {
+const fetchPosts = async (catId = activeCategory.value) => {
   loading.value = true;
   viewingSaved.value = false;
   activeCategory.value = catId;
@@ -558,6 +669,10 @@ const fetchPosts = async (catId = 0) => {
     } else if (catId > 0) {
       params.append('categoryId', catId);
     }
+
+    if (searchQuery.value && searchQuery.value.trim()) {
+      params.append('search', searchQuery.value.trim());
+    }
     
     const queryString = params.toString();
     if (queryString) url += '?' + queryString;
@@ -568,6 +683,8 @@ const fetchPosts = async (catId = 0) => {
       isLiked: !!p.isLiked,
       isSaved: (viewingSaved.value ? true : !!p.isSaved),
       isPublic: !!p.isPublic,
+      isAnonymous: !!p.isAnonymous,
+      authorRole: p.authorRole || 'USER',
       status: p.status || 'APPROVED'
     }));
   } catch (err) {
@@ -597,7 +714,42 @@ const fetchSavedPosts = async () => {
   }
 };
 
-const viewAllPosts = () => fetchPosts(0);
+const viewAllPosts = () => {
+  activeCategory.value = 0;
+  searchQuery.value = '';
+  fetchPosts(0);
+};
+
+let searchTimer = null;
+const onSearchInput = () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    fetchPosts(activeCategory.value);
+  }, 350);
+};
+
+const clearSearch = () => {
+  searchQuery.value = '';
+  fetchPosts(activeCategory.value);
+};
+
+const filterByTag = (tag) => {
+  searchQuery.value = tag.replace('#', '');
+  fetchPosts(activeCategory.value);
+};
+
+const sharePost = (post) => {
+  const url = `${window.location.origin}/community?postId=${post.id}`;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(() => {
+      toast.success("Đã sao chép liên kết bài viết vào bộ nhớ tạm!");
+    }).catch(() => {
+      toast.info("Liên kết: " + url);
+    });
+  } else {
+    toast.info("Liên kết: " + url);
+  }
+};
 
 const filterByCategory = (id) => { activeCategory.value = id; fetchPosts(id); };
 
@@ -609,7 +761,8 @@ const openCreateModal = () => {
   newPost.content = '';
   newPost.image = null;
   newPost.imagePreview = null;
-  newPost.isPublic = true; 
+  newPost.isPublic = true;
+  newPost.isAnonymous = false;
   if (categories.value.length > 0) newPost.categoryId = categories.value[0].id;
   showCreateModal.value = true;
 };
@@ -623,7 +776,8 @@ const openEditModal = (post) => {
   newPost.categoryId = categories.value.find(c => c.name === post.category)?.id || null;
   newPost.image = null;
   newPost.imagePreview = post.media;
-  newPost.isPublic = post.isPublic; 
+  newPost.isPublic = post.isPublic;
+  newPost.isAnonymous = !!post.isAnonymous;
   showCreateModal.value = true;
 };
 
@@ -671,7 +825,8 @@ const submitPost = async () => {
     formData.append('title', newPost.title.trim());
     formData.append('content', newPost.content.trim());
     formData.append('categoryId', newPost.categoryId);
-    formData.append('isPublic', newPost.isPublic); 
+    formData.append('isPublic', newPost.isPublic);
+    formData.append('isAnonymous', newPost.isAnonymous);
     if (newPost.image) formData.append('file', newPost.image);
 
     let res;
@@ -1103,7 +1258,6 @@ onMounted(async () => {
     padding: 0.4rem 0.35rem !important;
   }
 
-  .modern-post-card .card-body,
   .modern-post-card .p-3 {
     padding: 0.75rem !important;
   }
@@ -1111,11 +1265,6 @@ onMounted(async () => {
   .modern-detail-container {
     max-height: 96dvh !important;
     border-radius: 12px !important;
-  }
-
-  .modern-detail-container .content-section-full,
-  .modern-detail-container .comment-sidebar-modern {
-    max-height: none !important;
   }
 
   .sticky-top {
