@@ -4,7 +4,6 @@ import com.healthrecord.healthrecord.dto.ChatMessageDto;
 import com.healthrecord.healthrecord.dto.ChatRoomDto;
 import com.healthrecord.healthrecord.entity.ChatRoom;
 import com.healthrecord.healthrecord.entity.User;
-import com.healthrecord.healthrecord.repository.BlockListRepository;
 import com.healthrecord.healthrecord.repository.UserRepository;
 import com.healthrecord.healthrecord.service.ChatService;
 import com.healthrecord.healthrecord.util.SecurityUtils;
@@ -28,7 +27,6 @@ public class ChatController {
 
     @Autowired private ChatService chatService;
     @Autowired private UserRepository userRepository;
-    @Autowired private BlockListRepository blockListRepository;
 
     @GetMapping("/api/chat/rooms")
     @ResponseBody
@@ -58,11 +56,19 @@ public class ChatController {
         User user = SecurityUtils.getCurrentUser();
         if (user == null) return ResponseEntity.status(401).body("Unauthorized");
         Map<String, String> map = new HashMap<>();
+        map.put("id", user.getId().toString());
         map.put("email", user.getEmail());
         map.put("fullName", user.getFullName());
         
         map.put("avatar", chatService.getUserAvatar(user));
         return ResponseEntity.ok(map);
+    }
+
+    @PostMapping("/api/chat/rooms/{roomId}/read")
+    @ResponseBody
+    public ResponseEntity<?> markRoomAsRead(@PathVariable Long roomId) {
+        chatService.markRoomAsRead(roomId);
+        return ResponseEntity.ok().build();
     }
 
     @GetMapping("/api/users/search")

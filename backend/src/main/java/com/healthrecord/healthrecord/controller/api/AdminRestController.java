@@ -9,12 +9,24 @@ import com.healthrecord.healthrecord.repository.UserRepository;
 import com.healthrecord.healthrecord.service.ForumService;
 import com.healthrecord.healthrecord.service.MedicineService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.web.multipart.MultipartFile;
 
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -33,6 +45,12 @@ public class AdminRestController {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private RestTemplate restTemplate;
+
+    @Value("${ai.python.url:http://localhost:8000}")
+    private String pythonAiBaseUrl;
 
     @GetMapping("/posts/pending")
     public ResponseEntity<List<Map<String, Object>>> getPendingPosts() {
@@ -161,6 +179,78 @@ public class AdminRestController {
             return ResponseEntity.ok(Map.of("success", true, "message", "Duyệt thuốc thành công"));
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/rag/documents")
+    public ResponseEntity<?> getRagDocuments() {
+        try {
+            ResponseEntity<List> response = restTemplate.getForEntity(
+                    pythonAiBaseUrl + "/rag/documents",
+                    List.class
+            );
+            return ResponseEntity.ok(response.getBody() != null ? response.getBody() : Collections.emptyList());
+        } catch (Exception e) {
+            return ResponseEntity.status(503).body(Map.of(
+                    "error", "Không thể kết nối tới AI RAG Server (" + pythonAiBaseUrl + "). Hãy chắc chắn server Python đã được bật."
+            ));
+        }
+    }
+
+    @PostMapping(value = "/rag/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> uploadRagDocument(@RequestParam("file") MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Vui lòng chọn file tài liệu."));
+        }
+
+        String originalName = file.getOriginalFilename() != null ? file.getOriginalFilename().trim() : "";
+        String lowerName = originalName.toLowerCase(Locale.ROOT);
+        if (!lowerName.endsWith(".pdf") && !lowerName.endsWith(".docx")) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Chỉ cho phép tải lên tài liệu PDF (.pdf) hoặc Word (.docx)."));
+        }
+
+        try {
+            ByteArrayResource fileResource = new ByteArrayResource(file.getBytes()) {
+                @Override
+                public String getFilename() {
+                    return originalName;
+                }
+            };
+
+            MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+            body.add("file", fileResource);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+
+            HttpEntity<MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(body, headers);
+            ResponseEntity<Map> response = restTemplate.postForEntity(
+                    pythonAiBaseUrl + "/rag/documents",
+                    requestEntity,
+                    Map.class
+            );
+            return ResponseEntity.ok(response.getBody());
+        } catch (HttpStatusCodeException ex) {
+            return ResponseEntity.status(ex.getStatusCode()).body(Map.of("error", ex.getResponseBodyAsString()));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", "Lỗi tải tài liệu sang RAG Server: " + e.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/rag/documents/{docId}")
+    public ResponseEntity<?> deleteRagDocument(@PathVariable String docId) {
+        try {
+            restTemplate.exchange(
+                    pythonAiBaseUrl + "/rag/documents/" + docId,
+                    HttpMethod.DELETE,
+                    HttpEntity.EMPTY,
+                    Map.class
+            );
+            return ResponseEntity.ok(Map.of("success", true));
+        } catch (HttpStatusCodeException ex) {
+            return ResponseEntity.status(ex.getStatusCode()).body(Map.of("error", ex.getResponseBodyAsString()));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", "Không thể xóa tài liệu RAG: " + e.getMessage()));
         }
     }
 

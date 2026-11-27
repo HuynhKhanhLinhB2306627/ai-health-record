@@ -42,7 +42,8 @@ public class ForumRestController {
     @Transactional(readOnly = true)
     public ResponseEntity<List<PostResponseDto>> getPosts(
             @RequestParam(required = false) Long categoryId,
-            @RequestParam(required = false, defaultValue = "false") boolean privateOnly) {
+            @RequestParam(required = false, defaultValue = "false") boolean privateOnly,
+            @RequestParam(required = false) String search) {
         User currentUser = SecurityUtils.getCurrentUser();
         List<Post> posts;
         
@@ -52,6 +53,16 @@ public class ForumRestController {
             posts = forumService.getPostsByCategory(categoryId, currentUser);
         } else {
             posts = forumService.getAllApprovedPosts(currentUser);
+        }
+
+        // Lọc từ khóa tìm kiếm (Tiêu đề, Nội dung, Tên danh mục)
+        if (search != null && !search.trim().isEmpty()) {
+            String q = search.trim().toLowerCase();
+            posts = posts.stream()
+                .filter(p -> (p.getTitle() != null && p.getTitle().toLowerCase().contains(q)) ||
+                             (p.getContent() != null && p.getContent().toLowerCase().contains(q)) ||
+                             (p.getCategory() != null && p.getCategory().getName().toLowerCase().contains(q)))
+                .collect(Collectors.toList());
         }
         
         return ResponseEntity.ok(posts.stream()
@@ -115,9 +126,10 @@ public class ForumRestController {
                                         @RequestParam("content") String content,
                                         @RequestParam("categoryId") Long categoryId,
                                         @RequestParam(value = "isPublic", defaultValue = "true") boolean isPublic,
+                                        @RequestParam(value = "isAnonymous", defaultValue = "false") boolean isAnonymous,
                                         @RequestParam(value = "file", required = false) MultipartFile file) {
         try {
-            forumService.createPost(title, content, categoryId, file, isPublic);
+            forumService.createPost(title, content, categoryId, file, isPublic, isAnonymous);
             return ResponseEntity.ok(Map.of("success", true, "message", "Bài viết đã được gửi và đang chờ duyệt."));
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Map.of("success", false, "message", e.getMessage()));
@@ -130,10 +142,11 @@ public class ForumRestController {
                                         @RequestParam("content") String content,
                                         @RequestParam("categoryId") Long categoryId,
                                         @RequestParam(value = "isPublic", defaultValue = "true") boolean isPublic,
+                                        @RequestParam(value = "isAnonymous", defaultValue = "false") boolean isAnonymous,
                                         @RequestParam(value = "file", required = false) MultipartFile file,
                                         @RequestParam(value = "removeImage", defaultValue = "false") boolean removeImage) {
         try {
-            forumService.updatePost(id, title, content, categoryId, file, removeImage, isPublic);
+            forumService.updatePost(id, title, content, categoryId, file, removeImage, isPublic, isAnonymous);
             return ResponseEntity.ok(Map.of("success", true, "message", "Cập nhật bài viết thành công."));
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Map.of("success", false, "message", e.getMessage()));
@@ -161,9 +174,10 @@ public class ForumRestController {
     public ResponseEntity<?> getComments(@PathVariable("id") Long id) {
         Post post = forumService.getPostById(id);
         if (post == null) return ResponseEntity.notFound().build();
+        Long postAuthorId = post.getAuthor() != null ? post.getAuthor().getId() : null;
         List<Map<String, Object>> comments = post.getComments().stream()
                 .filter(c -> c.getParentComment() == null)
-                .map(this::convertCommentToMap)
+                .map(c -> convertCommentToMap(c, postAuthorId))
                 .collect(Collectors.toList());
         return ResponseEntity.ok(comments);
     }
@@ -175,9 +189,10 @@ public class ForumRestController {
                                         @RequestParam(value = "parentId", required = false) Long parentId) {
         try {
             Comment comment = forumService.addComment(id, content, parentId);
+            Long postAuthorId = comment.getPost().getAuthor() != null ? comment.getPost().getAuthor().getId() : null;
             return ResponseEntity.ok(Map.of(
                 "success", true,
-                "comment", convertCommentToMap(comment),
+                "comment", convertCommentToMap(comment, postAuthorId),
                 "totalComments", comment.getPost().getComments().size()
             ));
         } catch (Exception e) {
@@ -240,6 +255,7 @@ public class ForumRestController {
 
     // Lấy danh sách phiên tư vấn AI
     @GetMapping("/chat-sessions")
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public ResponseEntity<?> getChatSessions() {
         return ResponseEntity.ok(aiConsultingService.getUserChatSessions().stream().map(s -> {
             Map<String, Object> map = new HashMap<>();
@@ -252,6 +268,7 @@ public class ForumRestController {
 
     // Lấy chi tiết một phiên tư vấn
     @GetMapping("/chat-sessions/{id}")
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public ResponseEntity<?> getChatSessionDetails(@PathVariable Long id) {
         AiChatSession session = aiConsultingService.getSessionById(id);
         if (session == null) return ResponseEntity.notFound().build();
@@ -271,6 +288,7 @@ public class ForumRestController {
                     msg.put("content", data.get("content"));
                     msg.put("warningSigns", data.get("warningSigns"));
                     msg.put("recommendations", data.get("recommendations"));
+                    msg.put("sources", data.get("sources"));
                 } catch (Exception e) {
                     msg.put("content", m.getContent());
                 }
@@ -302,8 +320,26 @@ public class ForumRestController {
         dto.setId(post.getId());
         dto.setTitle(post.getTitle());
         dto.setContent(post.getContent());
-        dto.setAuthor(post.getAuthor().getFullName());
-        dto.setAuthorId(post.getAuthor().getId());
+
+        boolean isCurrentUserAuthor = currentUser != null && currentUser.getId().equals(post.getAuthor().getId());
+        boolean isAnonymous = post.isAnonymous();
+        dto.setIsAnonymous(isAnonymous);
+
+        if (isAnonymous) {
+            if (isCurrentUserAuthor) {
+                dto.setAuthor("Thành viên ẩn danh (Bạn)");
+            } else if (currentUser != null && currentUser.getRole() == User.Role.ADMIN) {
+                dto.setAuthor("Ẩn danh (" + post.getAuthor().getFullName() + ")");
+            } else {
+                dto.setAuthor("Thành viên ẩn danh");
+            }
+            dto.setAuthorId(isCurrentUserAuthor ? post.getAuthor().getId() : null);
+        } else {
+            dto.setAuthor(post.getAuthor().getFullName());
+            dto.setAuthorId(post.getAuthor().getId());
+        }
+
+        dto.setAuthorRole(post.getAuthor().getRole() != null ? post.getAuthor().getRole().name() : "USER");
         dto.setCategory(post.getCategory() != null ? post.getCategory().getName() : "Chung");
         dto.setMedia(post.getMediaPath());
         dto.setLikes(post.getLikeCount());
@@ -322,17 +358,19 @@ public class ForumRestController {
         return dto;
     }
 
-    private Map<String, Object> convertCommentToMap(Comment c) {
+    private Map<String, Object> convertCommentToMap(Comment c, Long postAuthorId) {
         Map<String, Object> map = new HashMap<>();
         map.put("id", c.getId());
         map.put("authorId", c.getUser().getId());
         map.put("authorName", c.getUser().getFullName());
+        map.put("authorRole", c.getUser().getRole() != null ? c.getUser().getRole().name() : "USER");
+        map.put("isPostAuthor", postAuthorId != null && postAuthorId.equals(c.getUser().getId()));
         map.put("content", c.getContent());
         if (c.getCreatedAt() != null) {
             map.put("createdAt", c.getCreatedAt().format(DateTimeFormatter.ofPattern("dd/MM HH:mm")));
         }
         if (c.getReplies() != null && !c.getReplies().isEmpty()) {
-            map.put("replies", c.getReplies().stream().map(this::convertCommentToMap).collect(Collectors.toList()));
+            map.put("replies", c.getReplies().stream().map(r -> convertCommentToMap(r, postAuthorId)).collect(Collectors.toList()));
         }
         return map;
     }

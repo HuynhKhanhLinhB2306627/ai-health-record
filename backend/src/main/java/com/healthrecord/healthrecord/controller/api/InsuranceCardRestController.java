@@ -56,6 +56,8 @@ public class InsuranceCardRestController {
             pMap.put("id", p.getId());
             pMap.put("profileName", p.getProfileName());
             pMap.put("fullName", p.getFullName());
+            pMap.put("dateOfBirth", p.getDateOfBirth());
+            pMap.put("gender", p.getGender());
             profileList.add(pMap);
         }
 
@@ -104,7 +106,13 @@ public class InsuranceCardRestController {
     private Map<String, Object> convertToMap(InsuranceCard card) {
         Map<String, Object> map = new HashMap<>();
         map.put("id", card.getId());
-        map.put("profileId", card.getHealthProfile().getId());
+        HealthProfile profile = card.getHealthProfile();
+        if (profile != null) {
+            map.put("profileId", profile.getId());
+            map.put("fullName", profile.getFullName());
+            map.put("dateOfBirth", profile.getDateOfBirth());
+            map.put("gender", profile.getGender());
+        }
         map.put("cardNumber", card.getCardNumber());
         map.put("registrationPlace", card.getRegistrationPlace());
         map.put("issueDate", card.getIssueDate());

@@ -161,6 +161,32 @@ public class DocumentRestController {
         }
     }
 
+    @PostMapping("/{id}/apply-to-vaccination")
+    public ResponseEntity<?> applyToVaccination(
+            @PathVariable Long id,
+            @RequestParam(required = false) Long targetProfileId,
+            @RequestBody(required = false) Map<String, Object> customVaccination) {
+        try {
+            Map<String, Object> result = medicalDocumentExtractionService.applyToVaccination(id, targetProfileId, customVaccination);
+            return ResponseEntity.ok(result);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{id}/apply-to-insurance")
+    public ResponseEntity<?> applyToInsurance(
+            @PathVariable Long id,
+            @RequestParam(required = false) Long targetProfileId,
+            @RequestBody(required = false) Map<String, Object> customInsurance) {
+        try {
+            Map<String, Object> result = medicalDocumentExtractionService.applyToInsuranceCard(id, targetProfileId, customInsurance);
+            return ResponseEntity.ok(result);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
+        }
+    }
+
     @PostMapping("/{id}/apply-auto")
     public ResponseEntity<?> applyAuto(@PathVariable Long id, @RequestParam(required = false) Long targetProfileId) {
         try {
@@ -175,6 +201,10 @@ public class DocumentRestController {
                 return ResponseEntity.ok(medicalDocumentExtractionService.applyToMedications(id, targetProfileId));
             } else if (document.getDocumentType() == Document.DocumentType.MEDICAL_EXAM) {
                 return ResponseEntity.ok(medicalDocumentExtractionService.applyToAppointment(id, targetProfileId));
+            } else if (document.getDocumentType() == Document.DocumentType.VACCINATION) {
+                return ResponseEntity.ok(medicalDocumentExtractionService.applyToVaccination(id, targetProfileId));
+            } else if (document.getDocumentType() == Document.DocumentType.INSURANCE) {
+                return ResponseEntity.ok(medicalDocumentExtractionService.applyToInsuranceCard(id, targetProfileId));
             } else {
                 // Thử áp dụng lần lượt nếu có dữ liệu tương ứng
                 try {
@@ -183,7 +213,15 @@ public class DocumentRestController {
                     try {
                         return ResponseEntity.ok(medicalDocumentExtractionService.applyToMedications(id, targetProfileId));
                     } catch (Exception e2) {
-                        return ResponseEntity.ok(medicalDocumentExtractionService.applyToAppointment(id, targetProfileId));
+                        try {
+                            return ResponseEntity.ok(medicalDocumentExtractionService.applyToVaccination(id, targetProfileId));
+                        } catch (Exception e3) {
+                            try {
+                                return ResponseEntity.ok(medicalDocumentExtractionService.applyToInsuranceCard(id, targetProfileId));
+                            } catch (Exception e4) {
+                                return ResponseEntity.ok(medicalDocumentExtractionService.applyToAppointment(id, targetProfileId));
+                            }
+                        }
                     }
                 }
             }

@@ -17,21 +17,6 @@ public class DashboardRestController {
     @Autowired
     private HealthProfileService healthProfileService;
 
-    @Autowired
-    private AppointmentService appointmentService;
-
-    @Autowired
-    private MedicationService medicationService;
-
-    @Autowired
-    private VaccinationService vaccinationService;
-
-    @Autowired
-    private DocumentService documentService;
-
-    @Autowired
-    private InsuranceCardService insuranceCardService;
-
     @GetMapping("/stats")
     public ResponseEntity<?> getDashboardStats(@RequestParam(required = false) Long profileId) {
         User currentUser = SecurityUtils.getCurrentUser();
@@ -69,8 +54,6 @@ public class DashboardRestController {
                 .max(Comparator.comparing(BodyMetric::getLogDate))
                 .ifPresent(m -> {
                     Map<String, Object> latest = new HashMap<>();
-                    
-                    latest.put("heartRate", "--"); 
                     latest.put("systolicBP", m.getSystolicBp());
                     latest.put("diastolicBP", m.getDiastolicBp());
                     latest.put("weight", m.getWeightInKg());
@@ -101,13 +84,14 @@ public class DashboardRestController {
 
         
         java.time.LocalDate today = java.time.LocalDate.now();
+        java.time.format.DateTimeFormatter timeFmt = java.time.format.DateTimeFormatter.ofPattern("HH:mm");
         List<Map<String, Object>> todayApps = targetProfile.getAppointments().stream()
-                .filter(a -> a.getAppointmentDate() != null && a.getAppointmentDate().equals(today))
+                .filter(a -> a.getAppointmentDate() != null && a.getAppointmentDate().toLocalDate().equals(today))
                 .map(a -> {
                     Map<String, Object> map = new HashMap<>();
                     map.put("id", a.getId());
-                    
-                    map.put("time", "Cả ngày"); 
+                    map.put("time", a.getAppointmentDate().format(timeFmt));
+                    map.put("appointmentDate", a.getAppointmentDate());
                     map.put("reason", a.getReason());
                     map.put("location", a.getLocation());
                     map.put("doctorName", a.getDoctorName());

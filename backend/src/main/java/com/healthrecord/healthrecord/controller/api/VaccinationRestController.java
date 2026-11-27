@@ -94,9 +94,16 @@ public class VaccinationRestController {
     private Map<String, Object> convertToMap(Vaccination v) {
         Map<String, Object> map = new HashMap<>();
         map.put("id", v.getId());
+        map.put("profileId", v.getHealthProfile() != null ? v.getHealthProfile().getId() : null);
         map.put("vaccineName", v.getVaccineName());
         map.put("doseNumber", v.getDoseNumber());
         map.put("vaccinationDate", v.getVaccinationDate());
+        map.put("nextDoseDate", v.getNextDoseDate());
+        map.put("status", v.getStatus());
+        map.put("lotNumber", v.getLotNumber());
+        map.put("manufacturer", v.getManufacturer());
+        map.put("diseasePrevented", v.getDiseasePrevented());
+        map.put("reactionNotes", v.getReactionNotes());
         map.put("location", v.getLocation());
         return map;
     }

@@ -20,12 +20,32 @@ public class MedicineRestController {
     
     @PostMapping("/request")
     public ResponseEntity<?> requestMedicine(@RequestBody Medicine medicine) {
-        if (medicineRepository.existsByName(medicine.getName())) {
-            return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Tên thuốc này đã tồn tại trong hệ thống"));
+        if (medicine.getName() == null || medicine.getName().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Tên thuốc không được để trống"));
         }
-        medicine.setApproved(false); 
-        medicineRepository.save(medicine);
-        return ResponseEntity.ok(Map.of("success", true, "message", "Đã gửi yêu cầu thêm thuốc. Vui lòng chờ Admin duyệt."));
+        String trimmedName = medicine.getName().trim();
+        java.util.Optional<Medicine> existing = medicineRepository.findByNameIgnoreCase(trimmedName);
+        if (existing.isPresent()) {
+            Medicine m = existing.get();
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "message", "Thuốc đã có sẵn trong danh mục!",
+                    "medicine", Map.of("id", m.getId(), "name", m.getName(), "unit", m.getUnit() != null ? m.getUnit() : "viên")
+            ));
+        }
+
+        medicine.setName(trimmedName);
+        if (medicine.getUnit() == null || medicine.getUnit().isBlank()) {
+            medicine.setUnit("viên");
+        }
+        medicine.setApproved(false);
+        Medicine saved = medicineRepository.save(medicine);
+
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "message", "Đã gửi yêu cầu thêm thuốc vào danh mục. Quản trị viên sẽ xem xét phê duyệt!",
+                "medicine", Map.of("id", saved.getId(), "name", saved.getName(), "unit", saved.getUnit())
+        ));
     }
 
     
@@ -57,6 +77,6 @@ public class MedicineRestController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> deleteMedicine(@PathVariable Long id) {
         medicineRepository.deleteById(id);
-        return ResponseEntity.ok(Map.of("success", true, "message", "Đã xóa thuốc khỏi hệ system"));
+        return ResponseEntity.ok(Map.of("success", true, "message", "Đã xóa thuốc khỏi hệ thống"));
     }
 }

@@ -33,12 +33,9 @@ public class ProfileRestController {
             User currentUser = SecurityUtils.getCurrentUser();
             if (currentUser == null) return ResponseEntity.status(401).build();
 
-            System.out.println("Fetching profiles for user: " + currentUser.getEmail());
             List<HealthProfile> myProfiles = healthProfileService.findAllProfilesByCurrentUser();
             
-            
             if (myProfiles.isEmpty()) {
-                System.out.println("Profiles list empty, triggering forced creation...");
                 HealthProfileDto d = new HealthProfileDto();
                 d.setProfileName("Tôi");
                 d.setFullName(currentUser.getFullName());
@@ -87,8 +84,6 @@ public class ProfileRestController {
             
             return ResponseEntity.ok(response);
         } catch (Exception e) {
-            System.err.println("CRITICAL ERROR IN /list API: " + e.getMessage());
-            e.printStackTrace();
             return ResponseEntity.status(500).body(Map.of("message", "Lỗi máy chủ: " + e.getMessage()));
         }
     }
@@ -198,7 +193,7 @@ public class ProfileRestController {
         }
     }
 
-    @DeleteMapping("/access/{accessId}")
+    @DeleteMapping({"/access/{accessId}", "/share/{accessId}"})
     public ResponseEntity<?> revokeAccess(@PathVariable Long accessId) {
         try {
             profileAccessService.revokeAccess(accessId);
