@@ -40,4 +40,6 @@ public class ChatRoom {
     public void setType(RoomType type) { this.type = type; }
     public List<ChatRoomMember> getMembers() { return members; }
     public void setMembers(List<ChatRoomMember> members) { this.members = members; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

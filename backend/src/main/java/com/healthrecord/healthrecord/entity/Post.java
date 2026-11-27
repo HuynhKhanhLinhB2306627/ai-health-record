@@ -45,6 +45,9 @@ public class Post {
     @Column(name = "is_public", nullable = false)
     private boolean isPublic = true;
 
+    @Column(name = "is_anonymous", nullable = false)
+    private boolean isAnonymous = false;
+
     @Enumerated(EnumType.STRING)
     private PostStatus status;
 
@@ -107,6 +110,8 @@ public class Post {
     public void setCategory(Category category) { this.category = category; }
     public boolean isPublic() { return isPublic; }
     public void setPublic(boolean isPublic) { this.isPublic = isPublic; }
+    public boolean isAnonymous() { return isAnonymous; }
+    public void setAnonymous(boolean anonymous) { isAnonymous = anonymous; }
     public PostStatus getStatus() { return status; }
     public void setStatus(PostStatus status) { this.status = status; }
     public List<Comment> getComments() { return comments; }

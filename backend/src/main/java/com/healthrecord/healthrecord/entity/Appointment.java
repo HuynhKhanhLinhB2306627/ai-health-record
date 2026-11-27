@@ -1,7 +1,7 @@
 package com.healthrecord.healthrecord.entity;
 
 import jakarta.persistence.*;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "appointments")
@@ -10,7 +10,7 @@ public class Appointment {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private LocalDate appointmentDate;
+    private LocalDateTime appointmentDate;
     private String doctorName;
     private String location;
 
@@ -20,7 +20,9 @@ public class Appointment {
     @Column(columnDefinition = "TEXT")
     private String diagnosis;
 
-    
+    @Column(name = "is_notified")
+    private Boolean isNotified = false;
+
     @OneToOne(mappedBy = "appointment", cascade = CascadeType.ALL, orphanRemoval = true)
     private Prescription prescription;
 
@@ -32,8 +34,8 @@ public class Appointment {
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
-    public LocalDate getAppointmentDate() { return appointmentDate; }
-    public void setAppointmentDate(LocalDate appointmentDate) { this.appointmentDate = appointmentDate; }
+    public LocalDateTime getAppointmentDate() { return appointmentDate; }
+    public void setAppointmentDate(LocalDateTime appointmentDate) { this.appointmentDate = appointmentDate; }
 
     public String getDoctorName() { return doctorName; }
     public void setDoctorName(String doctorName) { this.doctorName = doctorName; }
@@ -46,6 +48,9 @@ public class Appointment {
 
     public String getDiagnosis() { return diagnosis; }
     public void setDiagnosis(String diagnosis) { this.diagnosis = diagnosis; }
+
+    public Boolean getIsNotified() { return isNotified; }
+    public void setIsNotified(Boolean isNotified) { this.isNotified = isNotified; }
 
     public Prescription getPrescription() { return prescription; }
     public void setPrescription(Prescription prescription) { this.prescription = prescription; }

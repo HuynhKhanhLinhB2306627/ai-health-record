@@ -1,7 +1,6 @@
 package com.healthrecord.healthrecord.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import java.time.LocalDateTime;
 
 public class PostResponseDto {
     private Long id;
@@ -23,6 +22,11 @@ public class PostResponseDto {
 
     @JsonProperty("isPublic")
     private boolean isPublic;
+
+    @JsonProperty("isAnonymous")
+    private boolean isAnonymous;
+
+    private String authorRole;
     
     private String status;
     private int commentsCount;
@@ -66,6 +70,15 @@ public class PostResponseDto {
 
     @JsonProperty("isPublic")
     public void setIsPublic(boolean isPublic) { this.isPublic = isPublic; }
+
+    @JsonProperty("isAnonymous")
+    public boolean getIsAnonymous() { return isAnonymous; }
+
+    @JsonProperty("isAnonymous")
+    public void setIsAnonymous(boolean isAnonymous) { this.isAnonymous = isAnonymous; }
+
+    public String getAuthorRole() { return authorRole; }
+    public void setAuthorRole(String authorRole) { this.authorRole = authorRole; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }

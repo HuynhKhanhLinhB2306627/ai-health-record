@@ -9,6 +9,8 @@ public class ChatMessageDto {
     private String time;        
     private MessageType type;
     private String tempId;      
+    private Long roomId;
+    private String date;
 
     public enum MessageType {
         CHAT, JOIN, LEAVE, SYSTEM, ERROR
@@ -62,4 +64,10 @@ public class ChatMessageDto {
 
     public String getTempId() { return tempId; }
     public void setTempId(String tempId) { this.tempId = tempId; }
+
+    public Long getRoomId() { return roomId; }
+    public void setRoomId(Long roomId) { this.roomId = roomId; }
+
+    public String getDate() { return date; }
+    public void setDate(String date) { this.date = date; }
 }

@@ -15,6 +15,11 @@ public class ChatRoomDto {
     @JsonProperty("blockedByTarget")
     private boolean blockedByTarget;
 
+    private String lastMessage;
+    private String lastMessageTime;
+    private long unreadCount;
+    private String lastActivity;
+
     public ChatRoomDto(Long id, String name, Long targetUserId, String avatar) {
         this.id = id;
         this.name = name;
@@ -38,4 +43,17 @@ public class ChatRoomDto {
     public void setBlockedByMe(boolean blockedByMe) { this.blockedByMe = blockedByMe; }
     public boolean isBlockedByTarget() { return blockedByTarget; }
     public void setBlockedByTarget(boolean blockedByTarget) { this.blockedByTarget = blockedByTarget; }
+
+    public String getLastMessage() { return lastMessage; }
+    public void setLastMessage(String lastMessage) { this.lastMessage = lastMessage; }
+
+    public String getLastMessageTime() { return lastMessageTime; }
+    public void setLastMessageTime(String lastMessageTime) { this.lastMessageTime = lastMessageTime; }
+
+    public long getUnreadCount() { return unreadCount; }
+    public void setUnreadCount(long unreadCount) { this.unreadCount = unreadCount; }
+
+    public String getLastActivity() { return lastActivity; }
+    public void setLastActivity(String lastActivity) { this.lastActivity = lastActivity; }
 }
+

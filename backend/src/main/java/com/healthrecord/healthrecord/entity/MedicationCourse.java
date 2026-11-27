@@ -13,8 +13,11 @@ public class MedicationCourse {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "medicine_id", nullable = false)
+    @JoinColumn(name = "medicine_id", nullable = true)
     private Medicine medicine;
+
+    @Column(name = "custom_medicine_name")
+    private String customMedicineName;
 
     
     @OneToOne(fetch = FetchType.LAZY)
@@ -79,4 +82,21 @@ public class MedicationCourse {
 
     public List<MedicationReminder> getReminders() { return reminders; }
     public void setReminders(List<MedicationReminder> reminders) { this.reminders = reminders; }
+
+    public String getCustomMedicineName() { return customMedicineName; }
+    public void setCustomMedicineName(String customMedicineName) { this.customMedicineName = customMedicineName; }
+
+    public String getMedicineName() {
+        if (this.medicine != null && this.medicine.getName() != null && !this.medicine.getName().isBlank()) {
+            return this.medicine.getName();
+        }
+        return (this.customMedicineName != null && !this.customMedicineName.isBlank()) ? this.customMedicineName : "Thuốc điều trị";
+    }
+
+    public String getUnit() {
+        if (this.medicine != null && this.medicine.getUnit() != null && !this.medicine.getUnit().isBlank()) {
+            return this.medicine.getUnit();
+        }
+        return "viên";
+    }
 }
