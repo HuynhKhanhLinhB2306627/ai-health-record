@@ -1,18 +1,15 @@
 <template>
-  <div class="container py-2 animate-fade-in">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-      <h3 class="fw-bold mb-0 text-theme-main"><i class="bi bi-person-lines-fill text-primary me-2"></i>Quản lý hồ sơ sức khỏe</h3>
-      <button class="btn btn-primary rounded-pill px-4 shadow-sm fw-bold" @click="showModal = true">
-        <i class="bi bi-plus-lg me-2"></i>Thêm hồ sơ
-      </button>
-    </div>
-
-    
+  <div class="container py-3 animate-fade-in">
     <div class="mb-5">
-      <h5 class="text-theme-muted fw-bold mb-3 d-flex align-items-center">
-        <span class="me-2">Hồ sơ của tôi</span>
-        <hr class="flex-grow-1 border-theme opacity-50">
-      </h5>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <h5 class="text-theme-muted fw-bold mb-0 d-flex align-items-center flex-grow-1">
+          <span class="me-2 text-nowrap">Hồ sơ của tôi</span>
+          <hr class="flex-grow-1 border-theme opacity-50 my-0">
+        </h5>
+        <button class="btn btn-primary rounded-pill px-4 shadow-sm fw-bold flex-shrink-0" @click="showModal = true">
+          <i class="bi bi-plus-lg me-2"></i>Thêm hồ sơ
+        </button>
+      </div>
       
       <div v-if="loading" class="text-center py-5">
         <div class="spinner-border text-primary" role="status"></div>
@@ -119,7 +116,7 @@
           <div class="row mb-3">
             <div class="col-6">
               <label class="form-label small fw-bold text-theme-main">Ngày sinh</label>
-              <SmartDateInput class="form-control bg-theme-light text-theme-main border-theme" v-model="form.dob" required />
+              <SmartDateInput class="form-control bg-theme-light text-theme-main border-theme" v-model="form.dob" min="1900-01-01" :max="todayStr" required />
             </div>
             <div class="col-6">
               <label class="form-label small fw-bold text-theme-main">Giới tính</label>
@@ -258,7 +255,7 @@ const fetchData = async () => {
 const submitProfile = async () => {
   submitting.value = true;
   try {
-    const payload = { ...form, id: editingId.value };
+    const payload = { ...form, dateOfBirth: form.dob || null, id: editingId.value };
     await axios.post('/api/user-profile/save', payload);
     showModal.value = false;
     fetchData();
@@ -274,7 +271,7 @@ const editProfile = (p) => {
   editingId.value = p.id;
   form.fullName = p.fullName;
   form.profileName = p.profileName;
-  form.dob = p.dob;
+  form.dob = p.dob || '';
   form.gender = p.gender || 'Nam';
   form.bloodType = p.bloodType || '';
   showModal.value = true;
@@ -345,9 +342,14 @@ const removeShare = async (shareId) => {
   }
 };
 
+const todayStr = new Date().toLocaleDateString('en-CA');
+
 const formatDate = (dateStr) => {
   if (!dateStr) return '---';
-  return new Date(dateStr).toLocaleDateString('vi-VN');
+  const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  const d = new Date(dateStr);
+  return Number.isNaN(d.getTime()) ? '---' : d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
 };
 
 onMounted(fetchData);

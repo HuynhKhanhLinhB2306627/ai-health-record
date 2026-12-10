@@ -43,6 +43,8 @@
               <SmartDateInput
                 v-model="form.dateOfBirth"
                 class="form-control form-control-lg bg-theme-light text-theme-main fs-6 border-theme border-start-0 shadow-none"
+                min="1900-01-01"
+                :max="todayStr"
                 required
               />
             </div>
@@ -90,6 +92,7 @@ import SmartDateInput from '@/components/common/SmartDateInput.vue';
 const authStore = useAuthStore();
 const router = useRouter();
 const showPassword = ref(false);
+const todayStr = new Date().toLocaleDateString('en-CA');
 const form = reactive({
   fullName: '',
   phoneNumber: '',
