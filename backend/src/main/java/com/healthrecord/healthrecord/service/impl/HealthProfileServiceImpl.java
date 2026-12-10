@@ -20,7 +20,11 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -35,12 +39,42 @@ public class HealthProfileServiceImpl implements HealthProfileService {
 
     public static final String UPLOAD_DIRECTORY = "uploads";
 
+    private boolean isPersonalProfileName(String profileName) {
+        if (profileName == null) return false;
+        String normalized = profileName.trim();
+        return "Tôi".equalsIgnoreCase(normalized)
+                || "Bản thân".equalsIgnoreCase(normalized)
+                || "Chính chủ".equalsIgnoreCase(normalized);
+    }
+
+    private List<HealthProfile> sortOwnProfiles(List<HealthProfile> profiles, User currentUser) {
+        if (profiles == null || profiles.isEmpty()) {
+            return Collections.emptyList();
+        }
+        String userFullName = (currentUser != null && currentUser.getFullName() != null)
+                ? currentUser.getFullName().trim()
+                : "";
+
+        List<HealthProfile> sorted = new ArrayList<>(profiles);
+        sorted.sort(Comparator
+                .comparingInt((HealthProfile p) -> {
+                    if (isPersonalProfileName(p.getProfileName())) return 0;
+                    if (!userFullName.isEmpty() && p.getFullName() != null
+                            && userFullName.equalsIgnoreCase(p.getFullName().trim())) {
+                        return 1;
+                    }
+                    return 2;
+                })
+                .thenComparing(HealthProfile::getId, Comparator.nullsLast(Long::compareTo)));
+        return sorted;
+    }
+
     @Override
     @Transactional
     public List<HealthProfile> findAllProfilesByCurrentUser() {
         User currentUser = SecurityUtils.getCurrentUser();
         if (currentUser != null) {
-            List<HealthProfile> profiles = healthProfileRepository.findByUserId(currentUser.getId());
+            List<HealthProfile> profiles = healthProfileRepository.findByUserIdOrderByIdAsc(currentUser.getId());
             if (profiles.isEmpty()) {
                 HealthProfile defaultProfile = new HealthProfile();
                 defaultProfile.setUser(currentUser);
@@ -59,7 +93,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
                     // Ignore or fallback to empty list
                 }
             }
-            return profiles;
+            return sortOwnProfiles(profiles, currentUser);
         }
         return Collections.emptyList();
     }
@@ -73,6 +107,9 @@ public class HealthProfileServiceImpl implements HealthProfileService {
 
         return accessList.stream()
                 .map(ProfileAccess::getHealthProfile)
+                .filter(Objects::nonNull)
+                .filter(p -> p.getUser() == null || !Objects.equals(p.getUser().getId(), currentUser.getId()))
+                .sorted(Comparator.comparing(HealthProfile::getId, Comparator.nullsLast(Long::compareTo)))
                 .collect(Collectors.toList());
     }
 
@@ -82,11 +119,19 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         List<HealthProfile> myProfiles = findAllProfilesByCurrentUser();
         List<HealthProfile> sharedProfiles = findSharedProfilesByCurrentUser();
 
-        
-        List<HealthProfile> allProfiles = new ArrayList<>(myProfiles);
-        allProfiles.addAll(sharedProfiles);
+        Map<Long, HealthProfile> uniqueProfiles = new LinkedHashMap<>();
+        for (HealthProfile p : myProfiles) {
+            if (p != null && p.getId() != null) {
+                uniqueProfiles.putIfAbsent(p.getId(), p);
+            }
+        }
+        for (HealthProfile p : sharedProfiles) {
+            if (p != null && p.getId() != null) {
+                uniqueProfiles.putIfAbsent(p.getId(), p);
+            }
+        }
 
-        return allProfiles;
+        return new ArrayList<>(uniqueProfiles.values());
     }
 
     @Override
@@ -169,12 +214,12 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     public HealthProfile findPersonalProfile() {
         User currentUser = SecurityUtils.getCurrentUser();
         if (currentUser == null) return null;
-        
-        List<HealthProfile> profiles = healthProfileRepository.findByUserId(currentUser.getId());
-        return profiles.stream()
-                .filter(p -> "Tôi".equals(p.getProfileName()))
-                .findFirst()
-                .orElse(profiles.isEmpty() ? null : profiles.get(0));
+
+        List<HealthProfile> profiles = sortOwnProfiles(
+                healthProfileRepository.findByUserIdOrderByIdAsc(currentUser.getId()),
+                currentUser
+        );
+        return profiles.isEmpty() ? null : profiles.get(0);
     }
 
     @Override

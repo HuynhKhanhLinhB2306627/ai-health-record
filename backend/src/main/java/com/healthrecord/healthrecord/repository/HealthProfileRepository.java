@@ -12,4 +12,5 @@ public interface HealthProfileRepository extends JpaRepository<HealthProfile, Lo
     
     List<HealthProfile> findByUser(User user);
     List<HealthProfile> findByUserId(Long userId);
+    List<HealthProfile> findByUserIdOrderByIdAsc(Long userId);
 }

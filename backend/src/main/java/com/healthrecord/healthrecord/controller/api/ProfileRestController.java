@@ -7,6 +7,7 @@ import com.healthrecord.healthrecord.entity.User;
 import com.healthrecord.healthrecord.service.HealthProfileService;
 import com.healthrecord.healthrecord.service.ProfileAccessService;
 import com.healthrecord.healthrecord.util.SecurityUtils;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -89,7 +90,7 @@ public class ProfileRestController {
     }
 
     @PostMapping("/create")
-    public ResponseEntity<?> createProfile(@RequestBody HealthProfileDto dto) {
+    public ResponseEntity<?> createProfile(@Valid @RequestBody HealthProfileDto dto) {
         try {
             healthProfileService.saveProfile(dto);
             return ResponseEntity.ok(Map.of("success", true, "message", "Tạo hồ sơ thành công"));
@@ -99,7 +100,7 @@ public class ProfileRestController {
     }
 
     @PostMapping("/save")
-    public ResponseEntity<?> saveProfileGeneric(@RequestBody HealthProfileDto dto) {
+    public ResponseEntity<?> saveProfileGeneric(@Valid @RequestBody HealthProfileDto dto) {
         try {
             healthProfileService.saveProfile(dto);
             return ResponseEntity.ok(Map.of("success", true, "message", "Lưu hồ sơ thành công"));
@@ -120,7 +121,7 @@ public class ProfileRestController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<?> updateProfileById(@PathVariable Long id, @RequestBody HealthProfileDto dto) {
+    public ResponseEntity<?> updateProfileById(@PathVariable Long id, @Valid @RequestBody HealthProfileDto dto) {
         HealthProfile profile = healthProfileService.findProfileById(id);
         if (profile == null) return ResponseEntity.notFound().build();
 
@@ -238,6 +239,7 @@ public class ProfileRestController {
 
         Map<String, Object> data = new HashMap<>();
         data.put("id", profile.getId());
+        data.put("profileName", profile.getProfileName());
         data.put("fullName", profile.getFullName());
         data.put("dob", profile.getDateOfBirth());
         data.put("email", profile.getUser().getEmail());
@@ -260,7 +262,7 @@ public class ProfileRestController {
     }
 
     @PostMapping("/update")
-    public ResponseEntity<?> updateProfile(@RequestBody HealthProfileDto dto) {
+    public ResponseEntity<?> updateProfile(@Valid @RequestBody HealthProfileDto dto) {
         HealthProfile profile = healthProfileService.findPersonalProfile();
         if (profile == null) return ResponseEntity.notFound().build();
 

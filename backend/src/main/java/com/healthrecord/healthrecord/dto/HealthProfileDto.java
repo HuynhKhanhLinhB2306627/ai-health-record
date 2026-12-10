@@ -1,7 +1,8 @@
 package com.healthrecord.healthrecord.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -13,18 +14,22 @@ public class HealthProfileDto {
 
     private Long id;
 
-    @NotBlank(message = "Tên gợi nhớ không được để trống")
     private String profileName;
 
     @NotBlank(message = "Họ và tên không được để trống")
     private String fullName;
 
-    @NotNull(message = "Ngày sinh không được để trống")
     @DateTimeFormat(pattern = "yyyy-MM-dd")
     private LocalDate dateOfBirth;
 
-    @NotBlank(message = "Vui lòng chọn giới tính")
     private String gender;
+
+    @JsonIgnore
+    @AssertTrue(message = "Ngày sinh không hợp lệ (từ năm 1900 đến hiện tại)")
+    public boolean isDateOfBirthValid() {
+        return dateOfBirth == null
+                || (dateOfBirth.getYear() >= 1900 && !dateOfBirth.isAfter(LocalDate.now()));
+    }
 
     @Size(max = 10, message = "Nhóm máu không được quá 10 ký tự")
     private String bloodType;

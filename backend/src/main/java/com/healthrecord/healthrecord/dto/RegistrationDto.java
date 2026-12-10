@@ -1,5 +1,6 @@
 package com.healthrecord.healthrecord.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.*;
 import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDate;
@@ -23,6 +24,13 @@ public class RegistrationDto {
     @Past(message = "Ngày sinh phải là ngày trong quá khứ")
     @DateTimeFormat(pattern = "yyyy-MM-dd")
     private LocalDate dateOfBirth;
+
+    @JsonIgnore
+    @AssertTrue(message = "Ngày sinh không hợp lệ (từ năm 1900 đến hiện tại)")
+    public boolean isDateOfBirthValid() {
+        return dateOfBirth == null
+                || (dateOfBirth.getYear() >= 1900 && !dateOfBirth.isAfter(LocalDate.now()));
+    }
 
     @NotBlank(message = "Số điện thoại không được để trống")
     @Pattern(regexp = "^(0|\\+84)(\\s|\\.)?((3[2-9])|(5[689])|(7[06-9])|(8[1-689])|(9[0-46-9]))(\\d)(\\s|\\.)?(\\d{3})(\\s|\\.)?(\\d{3})$",
