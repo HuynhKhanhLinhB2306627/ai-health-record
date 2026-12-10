@@ -26,7 +26,7 @@ public class AiForumService {
         );
 
         try {
-            return aiConsultingService.callGemini(prompt);
+            return aiConsultingService.callGemini(prompt, "text/plain");
         } catch (Exception e) {
             e.printStackTrace();
             return "Lỗi kết nối AI: " + e.getMessage();

@@ -279,6 +279,10 @@ public class AiConsultingService {
     }
 
     public String callGemini(String prompt) throws Exception {
+        return callGemini(prompt, "application/json");
+    }
+
+    public String callGemini(String prompt, String responseMimeType) throws Exception {
         Map<String, Object> part = new HashMap<>();
         part.put("text", prompt);
 
@@ -286,7 +290,9 @@ public class AiConsultingService {
         content.put("parts", Collections.singletonList(part));
 
         Map<String, Object> generationConfig = new HashMap<>();
-        generationConfig.put("responseMimeType", "application/json");
+        if (responseMimeType != null && !responseMimeType.isBlank()) {
+            generationConfig.put("responseMimeType", responseMimeType);
+        }
         generationConfig.put("temperature", 0.3);
 
         Map<String, Object> requestBody = new HashMap<>();
