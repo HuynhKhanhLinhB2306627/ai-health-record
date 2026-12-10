@@ -1,14 +1,14 @@
 <template>
   <header class="app-header bg-theme-card shadow-sm px-4 d-flex justify-content-between align-items-center sticky-top">
     
-    <div class="d-flex align-items-center gap-3">
-      <button class="btn btn-light d-lg-none rounded-circle bg-theme-light text-theme-main border-theme" @click="$emit('toggle-mobile-menu')">
+    <div class="d-flex align-items-center gap-2 gap-md-3 min-width-0 flex-grow-1 me-2">
+      <button class="btn btn-light d-lg-none rounded-circle bg-theme-light text-theme-main border-theme flex-shrink-0" @click="$emit('toggle-mobile-menu')">
         <i class="bi bi-list fs-5"></i>
       </button>
-      <h5 class="mb-0 fw-bold text-theme-main d-none d-md-block">{{ pageTitle }}</h5>
+      <h5 class="mb-0 fw-bold text-theme-main text-truncate page-header-title">{{ pageTitle }}</h5>
     </div>
     
-    <div class="d-flex align-items-center gap-2">
+    <div class="d-flex align-items-center gap-2 flex-shrink-0">
       
       <button class="btn btn-light rounded-circle hover-bg shadow-sm d-flex align-items-center justify-content-center transition-all border-theme bg-theme-light" 
               style="width: 40px; height: 40px;" @click="toggleTheme">
@@ -348,6 +348,10 @@ onUnmounted(() => {
     padding-left: 0.75rem !important;
     padding-right: 0.75rem !important;
     height: 56px;
+  }
+
+  .page-header-title {
+    font-size: 0.98rem;
   }
 
   .app-header .dropdown-menu {

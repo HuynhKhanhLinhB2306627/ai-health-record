@@ -10,7 +10,7 @@
                 <i class="bi bi-robot fs-2"></i>
               </div>
               <div>
-                <h3 class="fw-bold mb-1 text-theme-main">Dự đoán Nguy cơ Tim mạch</h3>
+                <h5 class="fw-bold mb-1 text-theme-main">Thông tin chỉ số sức khỏe</h5>
                 <p class="text-theme-muted small mb-0">Mô hình Mạng nơ-ron Lượng tử (Quantum Neural Network)</p>
               </div>
             </div>

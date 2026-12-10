@@ -1,13 +1,8 @@
 <template>
-  <div class="container-fluid py-2 animate-fade-in vaccinations-page">
-    <!-- Thanh tiêu đề & Chọn hồ sơ -->
+  <div class="container-fluid py-3 animate-fade-in vaccinations-page">
+    <!-- Thanh mô tả & Chọn hồ sơ -->
     <div class="d-flex justify-content-between align-items-center mb-4 page-toolbar flex-wrap gap-3">
-      <div>
-        <h3 class="fw-bold mb-1 text-theme-main d-flex align-items-center">
-          <i class="bi bi-shield-check text-success me-2"></i>Sổ tiêm chủng & Lịch hẹn vắc-xin
-        </h3>
-        <p class="text-theme-muted small mb-0">Theo dõi phác đồ tiêm ngừa, ngày hẹn mũi tiếp theo và nhắc lịch tự động</p>
-      </div>
+      <p class="text-theme-muted small mb-0">Theo dõi phác đồ tiêm ngừa, ngày hẹn mũi tiếp theo và nhắc lịch tự động</p>
 
       <div class="d-flex align-items-center gap-2 flex-wrap page-toolbar-actions">
         <!-- Chọn hồ sơ -->

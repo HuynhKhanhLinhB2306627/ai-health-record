@@ -7,7 +7,6 @@
         <div class="col-md-4 col-lg-3 border-end border-theme bg-theme-light chat-sidebar flex-column"
              :class="activeRoom ? 'd-none d-md-flex' : 'd-flex'">
           <div class="p-3 border-bottom border-theme bg-theme-card">
-            <h5 class="fw-bold mb-3 text-theme-main">Trò chuyện</h5>
             <div class="input-group shadow-sm rounded-pill overflow-hidden">
               <span class="input-group-text bg-theme-light border-0"><i class="bi bi-search text-theme-muted"></i></span>
               <input type="text" class="form-control bg-theme-light border-0 text-theme-main shadow-none" 

@@ -372,7 +372,7 @@
       <div class="container position-relative z-1">
         <div class="row align-items-center g-5">
           <div class="col-lg-6">
-            <span class="badge bg-white bg-opacity-20 text-white px-3 py-2 rounded-pill mb-3">
+            <span class="badge ai-badge text-white px-3 py-2 rounded-pill mb-3">
               <i class="bi bi-cpu me-1"></i> Công cụ phân tích AI
             </span>
             <h2 class="display-5 fw-bold text-white mb-4">
@@ -407,7 +407,7 @@
           </div>
           <div class="col-lg-6">
             <div class="ai-visual position-relative">
-              <div class="ai-card bg-white bg-opacity-10 backdrop-blur rounded-4 p-4 shadow-lg border border-white border-opacity-20">
+              <div class="ai-card backdrop-blur rounded-4 p-4 shadow-lg">
                 <div class="d-flex align-items-center mb-4">
                   <div class="ai-avatar me-3">
                     <i class="bi bi-robot"></i>
@@ -423,7 +423,7 @@
                       <span>Nguy cơ tim mạch</span>
                       <span class="fw-bold text-warning">32%</span>
                     </div>
-                    <div class="progress bg-white bg-opacity-20" style="height: 8px;">
+                    <div class="progress ai-progress" style="height: 8px;">
                       <div class="progress-bar bg-warning" style="width: 32%"></div>
                     </div>
                   </div>
@@ -432,14 +432,14 @@
                       <span>Độ tin cậy</span>
                       <span class="fw-bold text-success">87%</span>
                     </div>
-                    <div class="progress bg-white bg-opacity-20" style="height: 8px;">
+                    <div class="progress ai-progress" style="height: 8px;">
                       <div class="progress-bar bg-success" style="width: 87%"></div>
                     </div>
                   </div>
                   <div class="ai-tags d-flex flex-wrap gap-2 mt-3">
-                    <span class="badge bg-white bg-opacity-20 text-white">Huyết áp bình thường</span>
-                    <span class="badge bg-white bg-opacity-20 text-white">Cholesterol OK</span>
-                    <span class="badge bg-white bg-opacity-20 text-white">BMI tốt</span>
+                    <span class="badge ai-badge text-white">Huyết áp bình thường</span>
+                    <span class="badge ai-badge text-white">Cholesterol OK</span>
+                    <span class="badge ai-badge text-white">BMI tốt</span>
                   </div>
                 </div>
               </div>
@@ -1350,8 +1350,20 @@ onUnmounted(() => {
   padding: 20px;
 }
 
+.ai-badge {
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
 .ai-card {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.25);
   backdrop-filter: blur(10px);
+}
+
+.ai-progress {
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .ai-avatar {

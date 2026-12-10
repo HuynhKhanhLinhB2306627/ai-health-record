@@ -1,22 +1,15 @@
 <template>
-  <div class="container-fluid py-2 animate-fade-in appointments-page">
-    <div class="d-flex justify-content-between align-items-center mb-4 page-toolbar">
-      <h3 class="fw-bold text-theme-main mb-0"><i class="bi bi-calendar-check text-primary me-2"></i>Lịch hẹn khám</h3>
-      <div class="row g-2 page-toolbar-actions align-items-center">
-        <div class="col-12 col-sm-7">
-          <div class="profile-selector shadow-sm rounded-pill bg-theme-card ps-3 pe-2 py-1 border border-theme d-flex align-items-center">
-            <i class="bi bi-person-circle text-primary me-2"></i>
-            <select class="form-select border-0 bg-transparent fw-semibold text-theme-main profile-select py-0" v-model="selectedProfileId" @change="fetchAppointments" style="box-shadow: none;">
-              <option v-for="p in profiles" :key="p.id" :value="p.id" class="bg-theme-card text-theme-main">{{ p.fullName }} ({{ p.profileName }})</option>
-            </select>
-          </div>
-        </div>
-        <div class="col-12 col-sm-5">
-          <button v-if="canEdit" class="btn btn-primary shadow-sm rounded-pill px-3 py-1.5 fw-bold text-nowrap w-100 d-inline-flex align-items-center justify-content-center" @click="openCreateModal">
-            <i class="bi bi-plus-circle me-1"></i> Đặt lịch mới
-          </button>
-        </div>
+  <div class="container-fluid py-3 animate-fade-in appointments-page">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 page-toolbar">
+      <div class="profile-selector shadow-sm rounded-pill bg-theme-card ps-3 pe-2 py-1 border border-theme d-flex align-items-center">
+        <i class="bi bi-person-circle text-primary me-2 flex-shrink-0"></i>
+        <select class="form-select border-0 bg-transparent fw-semibold text-theme-main profile-select py-0" v-model="selectedProfileId" @change="fetchAppointments" style="box-shadow: none;">
+          <option v-for="p in profiles" :key="p.id" :value="p.id" class="bg-theme-card text-theme-main">{{ p.fullName }} ({{ p.profileName }})</option>
+        </select>
       </div>
+      <button v-if="canEdit" class="btn btn-primary shadow-sm rounded-pill px-3 py-1.5 fw-bold text-nowrap d-inline-flex align-items-center justify-content-center page-toolbar-cta" @click="openCreateModal">
+        <i class="bi bi-plus-circle me-1.5"></i> Đặt lịch mới
+      </button>
     </div>
 
     <div class="row g-4">
@@ -600,8 +593,7 @@ onMounted(fetchAppointments);
 .animate-fade-in { animation: fadeIn 0.4s ease-out; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
-.page-toolbar-actions { width: min(100%, 520px); }
-.profile-selector { width: 100%; }
+.profile-selector { width: min(100%, 300px); }
 .profile-select { width: 100%; min-width: 0; max-width: 100%; }
 
 .extra-small { font-size: 0.75rem; }
@@ -660,17 +652,9 @@ onMounted(fetchAppointments);
     margin-bottom: 1rem !important;
   }
 
-  .page-toolbar h3 {
-    font-size: 1.15rem;
-    margin-bottom: 0;
-  }
-
-  .page-toolbar-actions {
-    width: 100%;
-  }
-
+  .profile-selector,
   .profile-select,
-  .page-toolbar-actions .btn {
+  .page-toolbar-cta {
     width: 100%;
     min-width: 0;
   }

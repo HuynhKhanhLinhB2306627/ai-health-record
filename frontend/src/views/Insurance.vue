@@ -1,14 +1,8 @@
 <template>
   <div class="container-fluid py-3 animate-fade-in insurance-page">
-    <!-- Page Header & Toolbar -->
+    <!-- Toolbar -->
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4 page-toolbar">
-      <div>
-        <h4 class="fw-bold mb-1 text-theme-main d-flex align-items-center gap-2">
-          <i class="bi bi-shield-check text-primary"></i>
-          Thẻ bảo hiểm y tế
-        </h4>
-        <p class="small text-theme-muted mb-0">Quản lý thẻ BHYT điện tử phục vụ khám chữa bệnh và thanh toán viện phí</p>
-      </div>
+      <p class="small text-theme-muted mb-0">Quản lý thẻ BHYT điện tử phục vụ khám chữa bệnh và thanh toán viện phí</p>
 
       <div class="d-flex align-items-center gap-2 page-toolbar-actions">
         <!-- Profile Selector -->

@@ -1,22 +1,15 @@
 <template>
-  <div class="container-fluid py-2 body-metrics-page">
-    <div class="d-flex justify-content-between align-items-center mb-4 page-toolbar">
-      <h3 class="fw-bold text-theme-main mb-0"><i class="bi bi-activity text-primary me-2"></i>Chỉ số cơ thể</h3>
-      <div class="row g-2 page-toolbar-actions align-items-center">
-        <div class="col-12 col-sm-7">
-          <div class="profile-selector shadow-sm rounded-pill bg-theme-card ps-3 pe-2 py-1 border border-theme d-flex align-items-center">
-            <i class="bi bi-person-circle text-primary me-2"></i>
-            <select class="form-select border-0 bg-transparent fw-semibold text-theme-main profile-select py-0" v-model="selectedProfileId" @change="fetchMetrics" style="box-shadow: none;">
-              <option v-for="p in profiles" :key="p.id" :value="p.id" class="bg-theme-card text-theme-main">{{ p.fullName }} ({{ p.profileName }})</option>
-            </select>
-          </div>
-        </div>
-        <div class="col-12 col-sm-5">
-          <button v-if="canEdit" class="btn btn-primary shadow-sm rounded-pill px-3 py-1.5 fw-bold text-nowrap w-100 d-inline-flex align-items-center justify-content-center" @click="openCreateModal">
-            <i class="bi bi-plus-circle me-1"></i> Ghi nhận mới
-          </button>
-        </div>
+  <div class="container-fluid py-3 body-metrics-page">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 page-toolbar">
+      <div class="profile-selector shadow-sm rounded-pill bg-theme-card ps-3 pe-2 py-1 border border-theme d-flex align-items-center">
+        <i class="bi bi-person-circle text-primary me-2 flex-shrink-0"></i>
+        <select class="form-select border-0 bg-transparent fw-semibold text-theme-main profile-select py-0" v-model="selectedProfileId" @change="fetchMetrics" style="box-shadow: none;">
+          <option v-for="p in profiles" :key="p.id" :value="p.id" class="bg-theme-card text-theme-main">{{ p.fullName }} ({{ p.profileName }})</option>
+        </select>
       </div>
+      <button v-if="canEdit" class="btn btn-primary shadow-sm rounded-pill px-3 py-1.5 fw-bold text-nowrap d-inline-flex align-items-center justify-content-center page-toolbar-cta" @click="openCreateModal">
+        <i class="bi bi-plus-circle me-1.5"></i> Ghi nhận mới
+      </button>
     </div>
 
     
@@ -441,8 +434,7 @@ onMounted(fetchMetrics);
 .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); z-index: 2000; }
 .btn-group .btn { padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 600; }
 .border-theme { border-color: var(--border-color) !important; }
-.page-toolbar-actions { width: min(100%, 520px); }
-.profile-selector { width: 100%; }
+.profile-selector { width: min(100%, 300px); }
 .profile-select { width: 100%; min-width: 0; max-width: 100%; }
 .body-metrics-chart { height: 300px; position: relative; }
 
@@ -463,15 +455,9 @@ onMounted(fetchMetrics);
     margin-bottom: 1rem !important;
   }
 
-  .page-toolbar h3 {
-    font-size: 1.15rem;
-    margin-bottom: 0;
-  }
-
-  .page-toolbar-actions { width: 100%; }
-
+  .profile-selector,
   .profile-select,
-  .page-toolbar-actions .btn {
+  .page-toolbar-cta {
     width: 100%;
     min-width: 0;
   }

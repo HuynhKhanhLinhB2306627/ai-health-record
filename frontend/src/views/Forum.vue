@@ -3,9 +3,9 @@
     
     <div class="d-lg-none bg-theme-card border-bottom border-theme sticky-top z-3 p-2 px-3">
       <div class="d-flex justify-content-between align-items-center">
-        <h5 class="fw-bold text-primary mb-0"><i class="bi bi-chat-heart-fill me-1.5"></i>Cộng đồng</h5>
-        <button class="btn btn-light bg-theme-light text-theme-main border-theme rounded-circle" @click="showMobileMenu = true">
-          <i class="bi bi-list fs-4"></i>
+        <span class="small fw-semibold text-theme-muted"><i class="bi bi-grid me-1.5 text-primary"></i>Chủ đề & Bộ lọc</span>
+        <button class="btn btn-sm btn-light bg-theme-light text-theme-main border-theme rounded-pill px-3 fw-semibold" @click="showMobileMenu = true">
+          <i class="bi bi-sliders me-1"></i>Menu
         </button>
       </div>
     </div>

@@ -1,26 +1,15 @@
 <template>
   <div class="map-layout-container border-top border-theme bg-theme-main">
-    <!-- Header thanh công cụ -->
-    <header class="map-header bg-theme-card border-bottom border-theme px-3 px-md-4 py-3 z-3">
+    <!-- Thanh công cụ tìm kiếm & bộ lọc -->
+    <div class="map-header bg-theme-card border-bottom border-theme px-3 px-md-4 py-2 z-3">
       <div class="container-fluid p-0">
-        <div class="row align-items-center g-3">
-          <div class="col-xl-3 col-lg-4">
-            <div class="brand-box d-flex align-items-center gap-3">
-              <div class="icon-pulse bg-primary text-white shadow-sm">
-                <i class="bi bi-geo-alt-fill"></i>
-              </div>
-              <div class="overflow-hidden">
-                <h5 class="fw-bold mb-0 text-theme-main text-truncate">Cơ sở Y tế Gần nhất</h5>
-                <div class="status-indicator d-flex align-items-center gap-1.5 mt-0.5">
-                  <span class="dot" :class="{ 'pulse': loading }"></span>
-                  <span class="extra-small text-theme-muted">{{ statusText }}</span>
-                </div>
-              </div>
-            </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div class="status-indicator d-inline-flex align-items-center gap-2 px-3 py-1.5 rounded-pill bg-theme-light border border-theme">
+            <span class="dot flex-shrink-0" :class="{ 'pulse': loading }"></span>
+            <span class="extra-small fw-medium text-theme-muted">{{ statusText }}</span>
           </div>
           
-          <div class="col-xl-9 col-lg-8">
-            <div class="d-flex flex-wrap justify-content-lg-end align-items-center gap-2">
+          <div class="d-flex flex-wrap justify-content-lg-end align-items-center gap-2 flex-grow-1">
               <div class="search-engine-box bg-theme-light rounded-pill border border-theme shadow-sm d-flex align-items-center flex-grow-1 flex-md-grow-0" style="min-width: 280px;">
                 <i class="bi bi-search text-theme-muted ms-3"></i>
                 <input 
@@ -64,11 +53,10 @@
                 <i class="bi bi-crosshair2"></i>
                 <span>Gần tôi</span>
               </button>
-            </div>
           </div>
         </div>
       </div>
-    </header>
+    </div>
 
     <!-- Nội dung chính: Bản đồ + Danh sách -->
     <main class="map-main-content">
@@ -534,16 +522,6 @@ const getTypeBadgeClass = (type) => {
   flex-shrink: 0;
   height: 100%;
   z-index: 2;
-}
-
-.icon-pulse {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.2rem;
 }
 
 .dot {

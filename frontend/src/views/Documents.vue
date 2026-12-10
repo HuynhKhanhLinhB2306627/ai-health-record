@@ -1,12 +1,7 @@
 <template>
-  <div class="container-fluid py-2 animate-fade-in documents-page">
+  <div class="container-fluid py-3 animate-fade-in documents-page">
     <div class="d-flex justify-content-between align-items-center mb-4 page-toolbar flex-wrap gap-3">
-      <div>
-        <h3 class="fw-bold text-theme-main mb-1">
-          <i class="bi bi-file-earmark-medical text-primary me-2"></i>Kho tài liệu y tế
-        </h3>
-        <p class="text-theme-muted small mb-0">Lưu trữ và theo dõi kết quả xét nghiệm, đơn thuốc, phiếu khám, tiêm chủng & BHYT</p>
-      </div>
+      <p class="text-theme-muted small mb-0">Lưu trữ và theo dõi kết quả xét nghiệm, đơn thuốc, phiếu khám, tiêm chủng & BHYT</p>
 
       <div class="d-flex align-items-center gap-2 flex-wrap">
         <div class="profile-selector shadow-sm rounded-pill bg-theme-card px-3 py-1 border border-theme d-flex align-items-center">
